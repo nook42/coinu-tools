@@ -19719,16 +19719,19 @@ export class GameMasterDO {
         if (!uid) continue;
         rows.push({ uid: String(uid), groupId: g.group_id, lang: g.lang, phase: 'waiting' });
 
-        // 外部デポジッター通知。同一（支援者,プレイヤー）ペアはdedup（レコードにdepositIdは
+        // デポジッター通知。同一（支援者,プレイヤー）ペアはdedup（レコードにdepositIdは
         // 含まれず「支援先プレイヤーの参加通知」の意味は1件で足りる。旧実装はデポジット毎に
         // 同一内容レコードを重複生成しwrite-worker側のCAS予算を浪費していた）。
+        // 自己デポジット（idFrom＝プレイヤー本人）も書く（便 LOCKOWNERCOUNT・2026-11-29）。
+        // 「ロック所有者として参加」をプレイヤー参加と同じグループ分けの時点で数えるため。
+        // 旧実装は自己デポジットだけ結果の書き込み（writeGameResultsToShards）まで書かなかった。
         const depIds = member.depIds;
         if (!depIds) continue;
         try {
           const parsed = typeof depIds === 'string' ? JSON.parse(depIds) : depIds;
           const addedDepositors = new Set();
           for (const dep of (parsed?.deposits || [])) {
-            if (!dep.idFrom || String(dep.idFrom) === String(uid)) continue; // 自己デポジットはスキップ
+            if (!dep.idFrom) continue;
             const depIdFrom = String(dep.idFrom);
             if (addedDepositors.has(depIdFrom)) continue;
             addedDepositors.add(depIdFrom);

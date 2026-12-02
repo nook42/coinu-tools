@@ -49,5 +49,7 @@ export function publicnodeExplanation(translate) {
       lines.push(`  ・${translate(`summary.area.${row.area}`)}`);
     }
   }
+  // 便 RPCHINT: publicnode は Stage C の Evidence の過去ログで止まり、その先へ届かない（2026-12-01 実測）。
+  lines.push(`  ・${translate('main.publicnodeEvidenceStop')}`);
   return lines;
 }

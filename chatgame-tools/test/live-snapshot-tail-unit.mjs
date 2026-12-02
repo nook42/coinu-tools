@@ -72,9 +72,12 @@ const debounceMs = Number(/const LIVE_SNAPSHOT_DEBOUNCE_MS = (\d+);/.exec(doSrc)
 const alarmStart = doSrc.indexOf('  async armSnapshotAlarms() {');
 const alarmEnd = doSrc.indexOf('  // force=false は', alarmStart);
 assert(alarmStart >= 0 && alarmEnd > alarmStart, 'alarm methods exist');
+// 便 LIKEVIEW（2026-11-29）: publishLiveSnapshot は uidMap（予定時刻の読み）と this.collectReactions（いいね）も使う。
+// uidMap は HEAD の1行の定義をそのまま、collectReactions は下で空の一覧を返す（この試験は末尾の公開の予約だけを見る）。
+const uidMapSrc = /const uidMap = (\(stored\) => [^;]+);/.exec(doSrc)[1];
 const FakeDO = new Function('Date', 'isCanonicalActionCiphertext', 'safeJsonStringify', 'boundedError',
   'LIVE_SNAPSHOT_DEBOUNCE_MS', 'LIVE_SNAPSHOT_ALARM_KEY', 'SUBMISSION_SNAPSHOT_ALARM_KEY',
-  `return class FakeDO { ${doSrc.slice(alarmStart, alarmEnd)} ${doSrc.slice(start, end)} };`)(
+  `const uidMap = ${uidMapSrc}; return class FakeDO { ${doSrc.slice(alarmStart, alarmEnd)} ${doSrc.slice(start, end)} };`)(
     FakeDate, () => true, (v) => JSON.stringify(v), (e) => String(e), debounceMs,
     'live_snapshot_alarm', 'live_submissions_snapshot_alarm');
 const store = new Map();
@@ -94,7 +97,7 @@ const doThis = Object.assign(new FakeDO(), {
   recordDependencyOutcome: () => {}, recordStorageOutcome: () => {},
   loadMessages: async function () { return [...(await this.storage.list({ prefix: 'msg:' })).values()]; },
   loadReceipts: async function () { return [...(await this.storage.list({ prefix: 'rcpt:' })).values()]; },
-  getConnectedUids: () => [], computeActiveUids: async () => [],
+  getConnectedUids: () => [], computeActiveUids: async () => [], collectReactions: async () => [],
   minChars: 500, minMessages: 20, maxChars: 10000, maxMessages: 100, maxMsgChars: 1000,
 });
 store.set('meta', { blockNum, groupId });

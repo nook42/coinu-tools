@@ -209,7 +209,9 @@ function readJsonIfExists(filePath) {
     if (!fs.existsSync(filePath)) return null;
     return JSON.parse(fs.readFileSync(filePath, 'utf8'));
   } catch (e) {
-    throw new Error(`config read failed: ${filePath}: ${e.message}`);
+    // 便 RPCSAVE: 保存のファイルには API キーつきの URL が入る。JSON の構文エラーの文は誤りの前後を引用して
+    // 鍵の断片を出しうるので、構文エラーは「invalid JSON」とパスだけにする（読めない等の文は今までどおり）。
+    throw new Error(`config read failed: ${filePath}: ${e instanceof SyntaxError ? 'invalid JSON' : e.message}`);
   }
 }
 
@@ -328,6 +330,12 @@ export function saveConfig(partial, filePath = null) {
     const cleaned = customRpcs.filter((u) => typeof u === 'string' && u);
     if (cleaned.length) next.customRpcs = cleaned;
   }
-  fs.writeFileSync(target, JSON.stringify(next, null, 2) + '\n', 'utf8');
+  // 便 RPCSAVE: API キーを含む URL を平文で置くので、所有者だけが読める権限にする。
+  // 既存のファイルは書く前に締め（新しい鍵が広い権限のまま置かれる間を作らない）、新規は mode で 0600 に作る。
+  // chmod を断るファイルシステム（FAT など）では締められないが、それで検証や言語の保存を止めない。
+  const tighten = () => { try { fs.chmodSync(target, 0o600); } catch { /* 権限を持てない場所は今までどおり */ } };
+  if (fs.existsSync(target)) tighten();
+  fs.writeFileSync(target, JSON.stringify(next, null, 2) + '\n', { encoding: 'utf8', mode: 0o600 });
+  tighten();
   return target;
 }

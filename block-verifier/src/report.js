@@ -6,7 +6,7 @@
 import { tzOffsetLabel } from './json-utils.js';
 import { CHECK_INVENTORY } from './check-inventory.js';
 import { VERIFICATION_AREAS } from './verification-areas.js';
-import { conciseRpcText, ArchiveUnavailableError, LOCK_DEPENDENT_CHECKS } from './archive.js';
+import { conciseRpcText, ArchiveUnavailableError, LOCK_DEPENDENT_CHECKS, LOGS_UNAVAILABLE, logsUnavailableFailure } from './archive.js';
 
 // 出力用の投影のみ。report に蓄積した検証データは書き換えない。
 export function displayParams(params, translate) {
@@ -36,6 +36,12 @@ export function displayParams(params, translate) {
   return changed ? copy : params;
 }
 
+// 便 RPCHINT: 選んだノードが過去ログを断って止まった記録（index.js が check.main.fatal に置く）。
+export function logsUnavailableStop(report) {
+  const entry = report.get?.('check.main.fatal');
+  return entry?.status === 'skip' && entry.reason === LOGS_UNAVAILABLE ? entry : null;
+}
+
 // 段全体の成否を、検査対象ごとの確認範囲と混同しない。本番パラメータ不一致も別掲する。
 export function verificationCoverage(report) {
   const checks = report.list();
@@ -44,6 +50,8 @@ export function verificationCoverage(report) {
   const globalFailure = checks.some((e) => e.status === 'fail'
     && e.id.startsWith('check.system.') && e.id !== 'check.system.productionParams');
   const nonGame = !timelineNoGame && (noGame || report.getFact?.('stageC.autoDistributed') === true);
+  // 便 RPCHINT: ノードが過去ログを断って止まったときは、到達しなかった理由をノードの制限と示す。
+  const stoppedReason = logsUnavailableStop(report) ? 'nodeLimit' : 'stopped';
   const coverage = VERIFICATION_AREAS.map(({ area, matches, required, complete, notApplicable: areaNotApplicable }) => {
     const entries = checks.filter((e) => matches.test(e.id));
     const failed = globalFailure || entries.some((e) => e.status === 'fail');
@@ -73,7 +81,7 @@ export function verificationCoverage(report) {
     );
     const warning = area === 'adminHistory' && entries.some((e) => e.status === 'warn');
     return { area, verified, notApplicable, reason: failed ? 'failed' : archive ? 'archiveUnavailable'
-      : warning ? 'rpcRequestFailed' : 'stopped' };
+      : warning ? 'rpcRequestFailed' : stoppedReason };
   });
   return coverage;
 }
@@ -202,6 +210,13 @@ export function createReport() {
     Object.assign(checks.get(id), metadata, { reason: 'archive_unavailable' });
   }
 
+  // 便 RPCHINT: 印の付いたエラーだけを未検証の停止として残す。印が無ければ投げ直す。
+  function nodeLimited(id, error, params = {}) {
+    if (!logsUnavailableFailure(error)) throw error;
+    check(id, 'skip', params);
+    Object.assign(checks.get(id), { reason: LOGS_UNAVAILABLE });
+  }
+
   function fact(name, value) {
     facts.set(name, value);
   }
@@ -255,8 +270,14 @@ export function createReport() {
     }));
     ui.println(sep);
     ui.println('');
+    const logsStop = logsUnavailableStop({ get });
+    if (logsStop) {
+      ui.println(`⚠ ${t('summary.logsUnavailableStop', { node: logsStop.params?.node ?? '-' })}`);
+      ui.println('');
+    }
     ui.println(t('main.tzNotice', { tz: tzOffsetLabel() }));
     ui.println('');
+    const stoppedReason = logsStop ? 'nodeLimit' : 'stopped';
 
     const summaryUrls = {
       blockUrl: `https://bitcoinu.org/block/?n=${ctx.blockNum}`,
@@ -282,9 +303,9 @@ export function createReport() {
       const unverified = (reason) => ({ key: 'notVerified.selection', reason });
       if (systemFailed || stageAFailed || stageBFailed
           || (stageCNoGame && stageCFailed)) return unverified('failed');
-      if (gate === null) return unverified(noEntries ? 'noEntries' : 'stopped');
+      if (gate === null) return unverified(noEntries ? 'noEntries' : stoppedReason);
       if (gate === 'skip') return unverified('notReady');
-      if (!covered('selection')) return unverified('stopped');
+      if (!covered('selection')) return unverified(stoppedReason);
       if (timelineNoGame) return { key: 'conclusion.selectionTimelineNoGame' };
       if (noGame) return { key: 'conclusion.selectionNoGame' };
       if (auto) return { key: repeatedRegistration
@@ -296,7 +317,7 @@ export function createReport() {
       if (covered('grouping')) return { key: repeatedRegistration
         ? repeatedRegistrationMessageId('conclusion.selectionRegistrationWarning', registrationEntry)
         : 'conclusion.selection' };
-      return unverified('stopped');
+      return unverified(stoppedReason);
     }
     const selectionMessage = selectionConclusionMessage();
     function canGuarantee(area) {
@@ -380,7 +401,7 @@ export function createReport() {
         ? checks.get('check.stageC.zkProofStatus')?.params?.kind : ctx.data.zkInfo.kind;
       const zkPending = (reason) => pending.push(t('notVerified.zk', { reason: t(`reason.${reason}`) }));
       if (kind == null) {
-        zkPending('stopped');
+        zkPending(stoppedReason);
       } else if (systemFailed) {
         zkPending('failed');
       } else if (kind === 'unavailable') {
@@ -424,7 +445,7 @@ export function createReport() {
     {
       const gate = st('check.stageA.applicantHashRegistered');
       if (gate === null) {
-        pending.push(t('notVerified.entries', { reason: t('reason.stopped') }));
+        pending.push(t('notVerified.entries', { reason: t(`reason.${stoppedReason}`) }));
       } else if (gate === 'skip') {
         pending.push(t('notVerified.entries', { reason: t('reason.notReady') }));
       } else if (st('check.stageA.infoComplete') === 'skip') {
@@ -433,7 +454,7 @@ export function createReport() {
       } else if (systemFailed || anyFail('check.stageA.')) {
         pending.push(t('notVerified.entries', { reason: t('reason.failed') }));
       } else if (st('check.stageA.rootMatch') !== 'pass' || st('check.stageA.earlyFreeze') !== 'pass') {
-        pending.push(t('notVerified.entries', { reason: t('reason.stopped') }));
+        pending.push(t('notVerified.entries', { reason: t(`reason.${stoppedReason}`) }));
       } else if (covered('entries')) {
         conclusions.push(t('conclusion.entries', {
           block: ctx.blockNum,
@@ -495,7 +516,7 @@ export function createReport() {
       } else if (systemFailed || stageAFailed || stageBFailed) {
         pending.push(t('notVerified.results', { reason: t('reason.failed') }));
       } else if (gate === null) {
-        pending.push(t('notVerified.results', { reason: t(noEntries ? 'reason.noEntries' : 'reason.stopped') }));
+        pending.push(t('notVerified.results', { reason: t(noEntries ? 'reason.noEntries' : `reason.${stoppedReason}`) }));
       } else if (gate === 'skip') {
         pending.push(t('notVerified.results', { reason: t('reason.notReady') }));
       } else if (onlyStageCFail('check.stageC.rosterLiveAnchor')) {
@@ -516,12 +537,12 @@ export function createReport() {
       } else if (anyFail('check.stageC.')) {
         pending.push(t('notVerified.results', { reason: t('reason.failed') }));
       } else if (st('check.main.fatal') !== null && !covered('timeline')) {
-        pending.push(t('notVerified.results', { reason: t('reason.stopped') }));
+        pending.push(t('notVerified.results', { reason: t(`reason.${stoppedReason}`) }));
       } else if (timelineNoGame
           && f('stageC.timelineNoGameRoot')?.state === 'omitted_terminal') {
         conclusions.push(t('conclusion.resultsTimelineNoGameRootOmitted', params));
       } else if (!covered('scoring') || !covered('publicMerkle')) {
-        pending.push(t('notVerified.results', { reason: t('reason.stopped') }));
+        pending.push(t('notVerified.results', { reason: t(`reason.${stoppedReason}`) }));
       } else if (st('check.stageC.onchainClaimData') !== 'pass') {
         // 請求データ自己完結化（2026-08-01）: root が出ている以上、契約 submitMerkleRoot が
         // 「請求データ全チャンク受領」を require しているので、請求データは**必ず存在する**。
@@ -564,5 +585,5 @@ export function createReport() {
     ui.println(sep);
   }
 
-  return { check, unverified, fact, get, getFact, list, hasFail, renderSummary };
+  return { check, unverified, nodeLimited, fact, get, getFact, list, hasFail, renderSummary };
 }

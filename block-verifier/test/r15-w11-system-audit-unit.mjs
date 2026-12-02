@@ -127,8 +127,8 @@ async function loadChainModule() {
       `const { displayRpcUrl } = await import(${JSON.stringify(new URL('../src/rpc-privacy.js', import.meta.url).href)});`,
     )
     .replace(
-      "import { archiveProbe, ArchiveUnavailableError, historicalStateFailure, isLogRangeFailure } from './archive.js';",
-      `const { archiveProbe, ArchiveUnavailableError, historicalStateFailure, isLogRangeFailure } = await import(${JSON.stringify(new URL('../src/archive.js', import.meta.url).href)});`,
+      "import { archiveProbe, ArchiveUnavailableError, historicalStateFailure, isLogRangeFailure, isFixedWidthLogPlanLimit, markLogsUnavailable } from './archive.js';",
+      `const { archiveProbe, ArchiveUnavailableError, historicalStateFailure, isLogRangeFailure, isFixedWidthLogPlanLimit, markLogsUnavailable } = await import(${JSON.stringify(new URL('../src/archive.js', import.meta.url).href)});`,
     )
     .replace(
       "import { LEGACY_HASH_STORAGE_ALLOWLIST } from '../../Hardhat/bitcoinu/scripts/lib/collect-zkp-input.mjs';",

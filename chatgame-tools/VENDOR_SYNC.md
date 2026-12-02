@@ -1,3 +1,9 @@
+> **2026-11-30 便 CHATICONS の続き:** 「離席」を入力欄の行の先頭（☺ の左）へ入れ替え、離席の絵を「去る人と空いた椅子」にした。注の1行の分だけ `isTimestampVisible` の窓を旧 sha256 の唯一一致の位置へ付け直した（中身は不変）。
+
+> **2026-11-30 便 CHATICONS:** スマホのチャット画面（幅 600px 以下）で「離席」をコーヒーカップ、「送信」を紙飛行機のアイコンにした（`ChatPhase.js` の2つのボタンの中身と末尾のアイコンの関数だけ・送る判定の `handleSend` は変えていない）。この枝の便 STAMPSIZE・SOUNDVOL・SOUNDTONE の merge で前方の行が動いていた分と合わせて、ChatPhase の MIRROR の窓3つ（`hasVisibleConfirmedVote`・`chatSendBlockReason`・`isTimestampVisible`）を、旧 sha256 の同じ行数の窓を全走査した唯一一致の位置へ付け直した（中身は不変）。復元のコードと dist は変えていない。
+
+> **2026-11-28 便 FARMWARN:** 会話数を稼ぐ連打の検知と密告の推奨・本人の送る前の確かめ（公式だけ・復元には入れない・仕様書 §6.10「連打の密告の推奨」）で、`ChatPhase.js` の前方に行を足し、`handleSend` に上限の確かめの後の1行（`farmSendNeedsConfirm`）を足した。MIRROR の窓 `hasVisibleConfirmedVote`・`isTimestampVisible` は旧 sha256 の同じ行数の窓を全走査した唯一一致の位置へ付け直した（中身は不変）。`chatSendBlockReason` は handleSend の中身が変わったので再レビューした: 送れない文を決める4ゲートは変わらず、連打の確かめは復元へ写さないので、ミラー本体は今のまま・窓と sha256 だけ付け直した。
+
 > **2026-11-27 便 SIDES:** 組のメンバーでない人が見るチャットの左右の振り分けで、`ChatPhase.js` の前方に useMemo・prop・onRight の行を足した。ChatPhase の MIRROR の窓 `isTimestampVisible` は、旧 sha256 の同じ行数の窓を全走査した唯一一致の位置（1180-1183）へ行範囲を付け直した（中身は不変）。ほかの2窓（`hasVisibleConfirmedVote`・`chatSendBlockReason`）は足した行より前で動かない。復元のコードと dist は変えていない。
 > **2026-11-26 便 STAMPFIX:** スタンプの発言に返信・いいねの道具を出さない直しで、`ChatPhase.js` の発言の行の関数に2行を足した。ChatPhase の MIRROR の窓 `isTimestampVisible` は、旧 sha256 の同じ行数の窓を全走査した唯一一致の位置（1173-1176）へ行範囲を付け直した（中身は不変）。ほかの2窓（`hasVisibleConfirmedVote`・`chatSendBlockReason`）は足した行より前で動かない。復元のコードと dist は変えていない。
 > **2026-11-26 便 REPLY・STAMP（未コミット・スタンプは特許の確認でユーザーへ伺う）:** 発言へのスタンプの共有の形 `workers/game_workers/lib/reaction.js` を新しく COPY。ChatGameDO（`reaction` の口・init_response の `reactions`）と relay.js（`publishReaction`・`_handleReaction`）を正典から byte 同一で COPY。復元は verifyReaction を渡さないのでスタンプを読み飛ばす。MIRROR の窓は前方に足した行の分だけ付け直し、`chatSendBlockReason` は handleSend の返信の印の分を再レビューして窓と sha256 を付け直した。
@@ -168,10 +174,10 @@ MIRROR 行は **正典ソースの該当行範囲**（1-indexed・両端含む�
 | `vendor/workers/game_workers/lib/canonical-json.js` | `workers/game_workers/lib/canonical-json.js` | `8d994e475947d94a6fb8ee2845cd7047e8efd7e05ab86d62ffe72090a04e341f` | COPY |
 | `vendor/workers/game_workers/lib/select-winners.js` | `workers/game_workers/lib/select-winners.js` | `04f9432845786255d21d488af3b84cb0cc09ac240610de9a6a6f6457154dd786` | COPY |
 | `vendor/workers/game_workers/lib/claim-data-codec.js` | `workers/game_workers/lib/claim-data-codec.js` | `41d5a1028bdb38e6ee4d3f89a3dc15cbc4d51544197664d23de2158fae97fcf0` | COPY |
-| `vendor/workers/game_workers/game-master-DO.js` | `workers/game_workers/game-master-DO.js` | `ea94fd3d7e0e68a4f151deba497af5c93f7d600f131d498426adb084129563c4` | COPY |
+| `vendor/workers/game_workers/game-master-DO.js` | `workers/game_workers/game-master-DO.js` | `f0e30eac3f337a65936e99e9aad4278d1e51231c2f07c26cd76bd1b1efb153fc` | COPY |
 | `vendor/workers/game_workers/lib/roster-anchor-rule.js` | `workers/game_workers/lib/roster-anchor-rule.js` | `182deb697a5162478af2fc136b41619199b5796677a67fc09d8096a6e0d04453` | COPY |
 | `vendor/workers/game_workers/lib/roster-canonical.js` | `workers/game_workers/lib/roster-canonical.js` | `03e771389271388cc3433f57e5bf8013830a451ad1c3fad741b052262bf6d0ce` | COPY |
-| `vendor/workers/game_workers/chat-game-DO.js` | `workers/game_workers/chat-game-DO.js` | `8e7327c6620a091ea34c4bfcafedc70d06c10afab7e837915ceec0146a6254fb` | COPY |
+| `vendor/workers/game_workers/chat-game-DO.js` | `workers/game_workers/chat-game-DO.js` | `7f6c0ae095f298b55c5605e4f1f830c0814d842c985201eb0df228e3f71b47dd` | COPY |
 | `vendor/workers/auth_workers/lib/cors.js` | `workers/auth_workers/lib/cors.js` | `bcfcfc13e854eafcc6636b74a1498e29d41fb6c210712987037c7b638ca3d296` | COPY |
 | `vendor/src/utils/protocol.js` | `src/utils/protocol.js` | `7e8c45913f7640ed7b542313c7071c8fbf3f6c407756408bd15734882f2724fd` | COPY |
 | `vendor/src/utils/ecies.js` | `src/utils/ecies.js` | `b52e8a64fc0d0dbbad0364ce4c2fe739a7167a70f6e06e55382271ec033f979d` | COPY |
@@ -283,12 +289,12 @@ MIRROR 行は **正典ソースの該当行範囲**（1-indexed・両端含む�
 |---|---|---|---|
 | `vendor/workers/game_workers/game-master-DO.js publishAutoRosterFile` | `workers/game_workers/game-master-DO.js:17310-17319`（auto group0 の正準 writer） | `9580ed4dc1c7754e1d6c202b63527160393bcf5c84e8c2fef8e6a447888e02cd` | MIRROR |
 | `src/recovery/bundle.js buildSubmissionBundle` | `src/components/game/SubmissionPhase.js:742-1485`（提出バンドルの組立。T4-3 の開始名簿・送信者確認はこの窓の外。D1b の提出窓判定は C。組み立ては `assembleSubmission`・`encodeSubmission` の2つの callback） | `8d3bdc1d69f10f9548716084bf6262102d0b59182150c590081935e85ad8496b` | MIRROR |
-| `src/recovery/relay-verify.js verifyRelayInner` | `src/hooks/useGameWebSocket.js:1118-1172`（inner署名検証・chat/action/presence/receipt。55行の中身は byte 同一） | `f0a85e6c5ff2edf6c339ce7a5c5e5621dba27b42f8cd11526c195bcfc91736cf` | MIRROR |
-| `src/recovery/app.js hasVisibleConfirmedVote` | `src/components/game/ChatPhase.js:282-294`（規則版数5の見える確定した投票とラスト10分の門。復元側の `hasVisibleConfirmedVote`・`canReportTarget`・純粋 helper `hasTimestampVisibleConfirmedVote` の3本を連結した hash） | `ee4215ec57745f108e5db9f6ff196ed74f70d9902312ad7e8a0a80041cef9a3e` | MIRROR |
-| `src/recovery/app.js chatSendBlockReason` | `src/components/game/ChatPhase.js:365-387`（`handleSend` の4ゲート＝可視内容 / 1メッセージ上限 / 発言数上限 / 総文字数上限。W3N と P2b-1b で前方の行だけ移動し、中身は byte 一致） | `385afcbfcf7bc432d6caf8b75597672b69f6bab7483e36136643ad8bd7e32712` | MIRROR |
-| `src/recovery/relay-client.js _verifyChat` | `src/hooks/useGameWebSocket.js:1175-1218`（`verifyIncomingMessage` の v2 経路。署名検証後に共有の未来印を照合・記録する） | `d09af814385d5ddb7d8e2cdb580dc1e7f42b16d18edcbc8faee5048597cb76ad` | MIRROR |
+| `src/recovery/relay-verify.js verifyRelayInner` | `src/hooks/useGameWebSocket.js:1124-1178`（inner署名検証・chat/action/presence/receipt。55行の中身は byte 同一） | `f0a85e6c5ff2edf6c339ce7a5c5e5621dba27b42f8cd11526c195bcfc91736cf` | MIRROR |
+| `src/recovery/app.js hasVisibleConfirmedVote` | `src/components/game/ChatPhase.js:299-311`（規則版数5の見える確定した投票とラスト10分の門。復元側の `hasVisibleConfirmedVote`・`canReportTarget`・純粋 helper `hasTimestampVisibleConfirmedVote` の3本を連結した hash） | `ee4215ec57745f108e5db9f6ff196ed74f70d9902312ad7e8a0a80041cef9a3e` | MIRROR |
+| `src/recovery/app.js chatSendBlockReason` | `src/components/game/ChatPhase.js:392-415`（`handleSend` の4ゲート＝可視内容 / 1メッセージ上限 / 発言数上限 / 総文字数上限。W3N と P2b-1b で前方の行だけ移動し、中身は byte 一致） | `8e14622e405f3e1ffa5e57e1502d2796985c0063a604929d93f030d8440b26d2` | MIRROR |
+| `src/recovery/relay-client.js _verifyChat` | `src/hooks/useGameWebSocket.js:1181-1224`（`verifyIncomingMessage` の v2 経路。署名検証後に共有の未来印を照合・記録する） | `d09af814385d5ddb7d8e2cdb580dc1e7f42b16d18edcbc8faee5048597cb76ad` | MIRROR |
 | `src/recovery/discovery.js verifyLiveRosterAnchor` | `src/utils/roster-verification.js:204-423`（開始時に公開全組の実バイトを sha256 照合し、正本の C とチェーンの正典値を比較。復元側は `chain.js` に正典行選択を委譲。T1i で画面側の C 照合後の cache 保存と mismatch 時の破棄を再レビュー） | `3e6c955b73d1db93ffb84567f6ed27062536c8cba815a5a66758cd144e0b01e0` | MIRROR |
-| `src/recovery/app.js isTimestampVisible` | `src/components/game/ChatPhase.js:1180-1183`（未来 timestamp を端末時刻が厳密に超えるまで表示・カウントしない述語。W3N と P2b-1b で前方の行だけ移動し、中身は byte 一致） | `d094f4d3dc282229ddf76e8c5066c511304d97544e83cad26ec2bff7afb16473` | MIRROR |
+| `src/recovery/app.js isTimestampVisible` | `src/components/game/ChatPhase.js:1389-1392`（未来 timestamp を端末時刻が厳密に超えるまで表示・カウントしない述語。W3N と P2b-1b で前方の行だけ移動し、中身は byte 一致） | `d094f4d3dc282229ddf76e8c5066c511304d97544e83cad26ec2bff7afb16473` | MIRROR |
 | `vendor/workers/game_workers/game-master-DO.js publishAutoRosterFile` | `vendor/workers/game_workers/game-master-DO.js`（正準 writer の byte 固定） | `9580ed4dc1c7754e1d6c202b63527160393bcf5c84e8c2fef8e6a447888e02cd` | MIRROR-BODY |
 | `src/recovery/bundle.js buildSubmissionBundle` | `src/recovery/bundle.js`（ミラー本体） | `31e2bc39e85e82d5b40a4ae08557a0fe45ace5f605d2aad66ff6098fcea249e7` | MIRROR-BODY |
 | `src/recovery/relay-verify.js verifyRelayInner` | `src/recovery/relay-verify.js`（ミラー本体） | `b6a09ba571fd787d93fb271a2bc42f03d15d8bb2e796049175b0761e8ff2e1f9` | MIRROR-BODY |
@@ -441,3 +447,11 @@ P-2026-0842（投票・密告の平文を固定長パディング）でソース
 > **2026-11-01 WR-E2E-AUTOZK-FIX2:** Evidence の窓の正常な確定待ちの応答・固定期限・監視を正典 GM から COPY。GM MIRROR は旧本文の一意一致で行位置だけ更新し、本文 hash と照合規則は不変。
 
 > **2026-11-01 WR-E2E-AUTOZK-FIX3:** GM の monitor 既知flagの型、正常待ち予約失敗の失敗会計、前ブロック待ち返却前の有限開始窓再読を正典から byte-exact に COPY。MIRROR は旧本文の同長窓が新正典に一意一致することを確認し、本文hashを変えず位置だけ更新。復元 dist は規定 bundle で再生成し2回のバイト一致を検査する。
+
+> **2026-11-29 便 LIKEVIEW:** `chat-game-DO.js` の live のスナップショットに押しているいいね（`reactions`）と、開始待機・チャット中の予定時刻（`availability`・`everOnlineUids`）を載せ、いいね・予定時刻の設定と受け取りの後に更新を予約する変更を正典から byte-exact に COPY した（表示だけ・採点に関わらない）。
+
+> **2026-11-29 便 LIKEVIEW（続き）:** 観戦の画面のいいねの確かめを `ChatPhase.js` に置いた（import 2行と確かめの state・effect）。MIRROR の窓 `hasVisibleConfirmedVote`・`chatSendBlockReason`・`isTimestampVisible` は旧 sha256 の同じ行数の窓を全走査し、唯一一致の位置（297-309・390-413・1377-1380）へ行番号だけを動かした（窓の本文と sha256 は不変）。
+
+> **2026-11-29 便 LIKEVIEW（反証 v2 の直し）:** `chat-game-DO.js` の `handleInvalidateNoGame` で live のスナップショットを強制で書き直す（予定時刻を残さない）変更を正典から byte-exact に COPY した。
+
+> **2026-11-29 便 KEEPRETURN:** チャット中にオンラインになった人の予定時刻を、時刻が過ぎた値だけ消すようにした `chat-game-DO.js`（`isAvailabilityReached`・`noteOnlineDuringChat`）を正典から byte-exact に COPY し、`dist/` を `npm run bundle` で作り直した。復元クライアントは予定時刻を扱わない。

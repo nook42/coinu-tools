@@ -300,6 +300,8 @@ for (const lang of SUPPORTED_LANGS) {
     expected.push(translate(historical ? 'main.publicnodeCannot' : 'main.publicnodeCan'));
     expected.push(...VERIFICATION_AREAS.filter((r) => r.historical === historical).map((r) => `  ・${translate(`summary.area.${r.area}`)}`));
   }
+  // 2026-12-01 便 RPCHINT: 「検証できないこと」の末尾に Evidence の読み出しで止まる一行（ユーザーが承認した文）。
+  expected.push(`  ・${translate('main.publicnodeEvidenceStop')}`);
   eq(lines, expected, `${lang}: 同じ行名・指定の構成だけ`);
   ok(lines.indexOf(`  ・${translate('summary.area.evidence')}`) < lines.indexOf(translate('main.publicnodeCannot')), 'Evidenceは検証できることに入る');
 }

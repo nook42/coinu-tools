@@ -182,8 +182,9 @@ const MIRRORS = [
     // 2026-11-26 便 LIKE（いいね）: DO の前方に枠の関数と定数を足して窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-26 便 DOMOVED（移った実体の WS を閉じる）: DO の前方に定数と判定の関数を足して窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-26 便 DOMOVED・LIKE（反証と Lean の直し）: 前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
-    startLine: 861,
-    endLine: 879,
+    // 2026-11-29 便 KEEPRETURN（予定時刻はまだ来ていなければ接続で消さない）: 前方に判定の関数を足して +8 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    startLine: 869,
+    endLine: 887,
     sha256: '1e548c657d58f66ed592d2af8199e1aa5aa5092456c69dec9a6502f9684f33c2',
     mirrorFile: 'src/stages/results.js',
     mirrorSignature: 'export function rosterMembersOf(group) {',

@@ -18866,7 +18866,7 @@ ${prettyStateOverride(stateOverride)}`;
     "recovery.chat.voteCleared": "Vote complete",
     "recovery.chat.voteAwaitingReceipt": "Awaiting receipt (confirmed once received by another member)",
     "recovery.chat.readBadge": "Read {count}",
-    "recovery.chat.idleOverlay": "You have been idle for 10 minutes, so you are now offline. While offline, incoming messages will not be marked as read.",
+    "recovery.chat.idleOverlay": "You are away. Read receipts are not sent either. Press a key or click to return.",
     "recovery.chat.unreadBadge": "Unread",
     "recovery.chat.voidBadge": "Void",
     "recovery.chat.bubbleVote": "Vote",
@@ -19219,7 +19219,7 @@ ${prettyStateOverride(stateOverride)}`;
     "recovery.chat.voteCleared": "\u6295\u7968\u30AF\u30EA\u30A2",
     "recovery.chat.voteAwaitingReceipt": "\u53D7\u9818\u5F85\u3061\uFF08\u4ED6\u30E1\u30F3\u30D0\u30FC\u306E\u53D7\u4FE1\u3067\u78BA\u5B9A\uFF09",
     "recovery.chat.readBadge": "\u65E2\u8AAD{count}",
-    "recovery.chat.idleOverlay": "10\u5206\u9593\u3001\u64CD\u4F5C\u304C\u691C\u77E5\u3055\u308C\u306A\u304B\u3063\u305F\u305F\u3081\u30AA\u30D5\u30E9\u30A4\u30F3\u72B6\u614B\u3068\u306A\u308A\u307E\u3059\u3002\u3053\u306E\u72B6\u614B\u3067\u306F\u53D7\u4FE1\u3057\u305F\u30E1\u30C3\u30BB\u30FC\u30B8\u306B\u65E2\u8AAD\u306F\u3064\u3051\u307E\u305B\u3093\u3002",
+    "recovery.chat.idleOverlay": "\u3042\u306A\u305F\u306F\u96E2\u5E2D\u4E2D\u3067\u3059\u3002\u65E2\u8AAD\u3082\u51FA\u3057\u307E\u305B\u3093\u3002\u30AD\u30FC\u30BF\u30C3\u30C1\u3084\u30AF\u30EA\u30C3\u30AF\u3067\u89E3\u9664\u3055\u308C\u307E\u3059\u3002",
     "recovery.chat.unreadBadge": "\u672A\u8AAD",
     "recovery.chat.voidBadge": "\u7121\u52B9",
     "recovery.chat.bubbleVote": "\u6295\u7968",
@@ -19572,7 +19572,7 @@ ${prettyStateOverride(stateOverride)}`;
     "recovery.chat.voteCleared": "\u6295\u7968\u5B8C\u6210",
     "recovery.chat.voteAwaitingReceipt": "\u7B49\u5F85\u56DE\u6267\uFF08\u5176\u4ED6\u6210\u5458\u63A5\u6536\u540E\u786E\u8BA4\uFF09",
     "recovery.chat.readBadge": "\u5DF2\u8BFB{count}",
-    "recovery.chat.idleOverlay": "\u7531\u4E8E10\u5206\u949F\u672A\u68C0\u6D4B\u5230\u64CD\u4F5C\uFF0C\u60A8\u5DF2\u8FDB\u5165\u79BB\u7EBF\u72B6\u6001\u3002\u5728\u6B64\u72B6\u6001\u4E0B\uFF0C\u6536\u5230\u7684\u6D88\u606F\u4E0D\u4F1A\u6807\u8BB0\u4E3A\u5DF2\u8BFB\u3002",
+    "recovery.chat.idleOverlay": "\u4F60\u6B63\u5904\u4E8E\u79BB\u5F00\u72B6\u6001\uFF0C\u4E5F\u4E0D\u4F1A\u6807\u8BB0\u5DF2\u8BFB\u3002\u6309\u4EFB\u610F\u952E\u6216\u70B9\u51FB\u5373\u53EF\u89E3\u9664\u3002",
     "recovery.chat.unreadBadge": "\u672A\u8BFB",
     "recovery.chat.voidBadge": "\u5DF2\u5931\u6548",
     "recovery.chat.bubbleVote": "\u6295\u7968",
@@ -55216,7 +55216,7 @@ ${detail}`
             const parsed = typeof depIds === "string" ? JSON.parse(depIds) : depIds;
             const addedDepositors = /* @__PURE__ */ new Set();
             for (const dep of parsed?.deposits || []) {
-              if (!dep.idFrom || String(dep.idFrom) === String(uid2)) continue;
+              if (!dep.idFrom) continue;
               const depIdFrom = String(dep.idFrom);
               if (addedDepositors.has(depIdFrom)) continue;
               addedDepositors.add(depIdFrom);
@@ -56775,6 +56775,9 @@ ${detail}`
   var SUBMISSION_SNAPSHOT_FINAL_STATUS_KEY = "submissionSnapshotFinalStatus";
   var INVALIDATED_NO_GAME_KEY = "invalidatedNoGame";
   var AVAILABILITY_SEED_CLAMP_REACH_MS = 8 * 24 * 60 * 60 * 1e3;
+  function isAvailabilityReached(value, now) {
+    return !(typeof value === "number" && Number.isFinite(value) && value > now);
+  }
   var CHAT_OBSERVABILITY_KEY = "chatObservability:v1";
   var OBSERVABILITY_VERSION = 1;
   var OBSERVABILITY_ERROR_MAX_CHARS = 500;
@@ -57477,22 +57480,9 @@ ${detail}`
         }
         const connectedNow = this.getConnectedUids();
         if (connectedNow.length > 0) {
-          const everOnline = uidMap2(await this.storage.get("everOnline"));
-          const availability = uidMap2(await this.storage.get("availability"));
-          const clearedUids = [];
-          for (const cu of connectedNow) {
-            everOnline[cu] = true;
-            if (availability[cu] != null) {
-              delete availability[cu];
-              clearedUids.push(cu);
-            }
-          }
-          await this.storage.put("everOnline", everOnline);
-          if (clearedUids.length > 0) {
-            await this.storage.put("availability", availability);
-            for (const cu of clearedUids) {
-              this.broadcast({ type: "availability_update", uid: cu, availableAt: null });
-            }
+          const clearedUids = await this.noteOnlineDuringChat(connectedNow);
+          for (const cu of clearedUids) {
+            this.broadcast({ type: "availability_update", uid: cu, availableAt: null });
           }
         }
       }
@@ -57960,6 +57950,7 @@ ${detail}`
         } catch {
         }
       }
+      await this.publishLiveSnapshot(true);
       if (typeof this.storage.deleteAlarm === "function") await this.storage.deleteAlarm();
       return createCORSResponse({
         success: true,
@@ -58148,20 +58139,10 @@ ${detail}`
       {
         const phase = await this.storage.get("phase");
         if (phase === "chatting") {
-          const everOnline = uidMap2(await this.storage.get("everOnline"));
-          if (!everOnline[uid2]) {
-            everOnline[uid2] = true;
-            await this.storage.put("everOnline", everOnline);
-          }
-          const availability = uidMap2(await this.storage.get("availability"));
-          const hadAvailability = availability[uid2] != null;
-          if (hadAvailability) {
-            delete availability[uid2];
-            await this.storage.put("availability", availability);
-          }
+          const clearedUids = await this.noteOnlineDuringChat([uid2]);
           this.broadcast({ type: "member_connected", uid: uid2, everOnline: true }, uid2);
-          if (hadAvailability) {
-            this.broadcast({ type: "availability_update", uid: uid2, availableAt: null });
+          for (const cu of clearedUids) {
+            this.broadcast({ type: "availability_update", uid: cu, availableAt: null });
           }
         } else {
           this.broadcast({ type: "member_connected", uid: uid2 }, uid2);
@@ -58721,6 +58702,32 @@ ${detail}`
       const map = await this.storage.list({ prefix: "rcpt:" });
       return [...map.entries()].sort(([ak, a], [bk, b]) => (a?._receivedSeq || 0) - (b?._receivedSeq || 0) || (ak < bk ? -1 : ak > bk ? 1 : 0)).map(([, { _receivedSeq, ...receipt }]) => receipt);
     }
+    // 便 KEEPRETURN（2026-11-29）: チャット中にオンラインになった uid を everOnline に記録し、
+    // 予定時刻は時刻が過ぎた値（isAvailabilityReached）だけ消す。消した uid の一覧を返す（配信は呼び手）。
+    // 読みから書きまでの間は storage の読み書きだけを await する（WS の set_availability を古い写しで潰さない）。
+    // 書くのは変わった鍵だけで、1回の put にまとめる。
+    async noteOnlineDuringChat(uids) {
+      const everOnline = uidMap2(await this.storage.get("everOnline"));
+      const availability = uidMap2(await this.storage.get("availability"));
+      const now = Date.now();
+      let everOnlineChanged = false;
+      const clearedUids = [];
+      for (const u of uids) {
+        if (!everOnline[u]) {
+          everOnline[u] = true;
+          everOnlineChanged = true;
+        }
+        if (availability[u] != null && isAvailabilityReached(availability[u], now)) {
+          delete availability[u];
+          clearedUids.push(u);
+        }
+      }
+      const writes = {};
+      if (everOnlineChanged) writes.everOnline = everOnline;
+      if (clearedUids.length > 0) writes.availability = availability;
+      if (Object.keys(writes).length > 0) await this.storage.put(writes);
+      return clearedUids;
+    }
     // 参加可能時刻（在席予定/復帰予定）設定
     // 開始待機〜チャット期間のみ。各自が「次にオンラインになる予定の時刻」をエポックms(UTC絶対時刻)で登録。
     // null/未指定でクリア。オンライン中に「オンライン」と表示するかは閲覧側(フロント)で判定する。
@@ -58757,6 +58764,7 @@ ${detail}`
         availableAt
       });
       console.log(`Availability set by ${uid2}: ${availableAt}`);
+      await this.publishLiveSnapshot();
     }
     // 便 PLAYAT（2026-11-25）: 先に設定した参加予定時刻の受け取り口（GameMasterDO から・API_SECRET 必須）。
     // 利用者がエントリーの時かマイページで入れた値（`users.entry_blocks[N].playAt`）を、GameMasterDO が
@@ -58828,6 +58836,7 @@ ${detail}`
         this.broadcast({ type: "availability_update", uid: uid2, availableAt });
       }
       console.log(`Availability seeded: applied=${applied.length}`);
+      await this.publishLiveSnapshot();
       return createCORSResponse({ success: true, applied: applied.length });
     }
     // 在席状態（active / away）の受理と配信（v3.3追補）。
@@ -58869,13 +58878,16 @@ ${detail}`
       if (Math.abs(Date.now() - reaction.timestamp) > REACTION_TIME_SLACK_MS) return;
       const members = await this.storage.get("members") || [];
       if (!members.some((m) => m?.uid === uid2)) return;
+      let merged = false;
       await this.serializeActionByActor(uid2, "reaction", async () => {
         const key = `reactions:${uid2}`;
         const table = await this.storage.get(key) || {};
         if (!mergeReactionInto(table, reaction)) return;
         await this.storage.put(key, table);
+        merged = true;
         this.broadcast({ type: "reaction", reaction: pickReaction(reaction) });
       });
+      if (merged) await this.publishLiveSnapshot();
     }
     // 便 LIKE: 名簿のメンバーの保存済みのいいねを一覧にする（init_response 用）。表示だけなので、読めなくても
     // init は止めない（空の一覧を返す）。
@@ -59606,6 +59618,15 @@ ${detail}`
         const receipts = await this.loadReceipts();
         const presenceMap = await this.storage.get("presence") || {};
         const awayUids = Object.keys(presenceMap).filter((u) => presenceMap[u]?.state === "away");
+        const reactions = (await this.collectReactions(memberList)).filter((r) => r.on === true);
+        const memberUids = new Set((memberList || []).map((m) => m?.uid).filter((u) => typeof u === "string" && u));
+        const showAvailability = phase === "waiting" || phase === "chatting";
+        const storedAvailability = showAvailability ? uidMap2(await this.storage.get("availability")) : {};
+        const availability = /* @__PURE__ */ Object.create(null);
+        for (const [u, v] of Object.entries(storedAvailability)) {
+          if (memberUids.has(u) && typeof v === "number" && Number.isFinite(v)) availability[u] = v;
+        }
+        const everOnlineUids = showAvailability ? Object.keys(uidMap2(await this.storage.get("everOnline"))).filter((u) => memberUids.has(u)) : [];
         const snapshot = {
           blockNum: meta.blockNum,
           groupId: meta.groupId,
@@ -59639,6 +59660,9 @@ ${detail}`
           submittedUids: submittedUids || [],
           actions,
           receipts: receipts || [],
+          reactions,
+          availability,
+          everOnlineUids,
           updatedAt: now
         };
         await this.env.R2_BUCKET.put(
@@ -70781,6 +70805,14 @@ ${Math.round(plan.beforeBytes / 1024)}KB \u2192 ${Math.round(plan.afterBytes / 1
     }
   }
   function markActive() {
+    if (state.away) return;
+    state.lastActivityAt = Date.now();
+  }
+  var AWAY_RESUME_ARM_MS = 600;
+  function resumeFromAway(event) {
+    if (event && event.isTrusted === false) return;
+    if (event && event.type === "keydown" && event.repeat === true) return;
+    if (state.away && Date.now() - (state.awayEnteredAt ?? -Infinity) < AWAY_RESUME_ARM_MS) return;
     state.lastActivityAt = Date.now();
     if (state.away) {
       if (state.awayIntervals.length) state.awayIntervals[state.awayIntervals.length - 1].end = clientNow2();
@@ -70794,8 +70826,11 @@ ${Math.round(plan.beforeBytes / 1024)}KB \u2192 ${Math.round(plan.afterBytes / 1
     if (state._activityBound) return;
     state._activityBound = true;
     const opts = { passive: true, capture: true };
-    for (const ev of ["pointerdown", "keydown", "wheel", "touchstart"]) {
+    for (const ev of ["pointerdown", "wheel", "touchstart"]) {
       window.addEventListener(ev, markActive, opts);
+    }
+    for (const ev of ["click", "keydown"]) {
+      window.addEventListener(ev, resumeFromAway, opts);
     }
     window.addEventListener("mousemove", () => {
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
@@ -70816,6 +70851,7 @@ ${Math.round(plan.beforeBytes / 1024)}KB \u2192 ${Math.round(plan.afterBytes / 1
       }
       if (!state.away && Date.now() - state.lastActivityAt >= IDLE_TIMEOUT_MS) {
         state.awayIntervals.push({ start: clientNow2(), end: Infinity });
+        state.awayEnteredAt = Date.now();
         state.away = true;
         publishPresence("away");
         renderGame();
@@ -73382,7 +73418,7 @@ ${Math.round(plan.beforeBytes / 1024)}KB \u2192 ${Math.round(plan.afterBytes / 1
       const rowEl = el("div", { className: self ? "chatRowSelf" : "chatRow" });
       const wrapB = el("div", { className: "chatBubbleWrapper" });
       if (!self) wrapB.append(el("div", { className: "chatBubbleSender", textContent: memberName(m) || msg.uid, ...receiptedOnly ? {} : recoveryPlayerTitle(msg.uid) }));
-      const bubble = el("div", { className: self ? "chatBubbleSelf" : "chatBubble" });
+      const bubble = el("div", { className: `${self ? "chatBubbleSelf" : "chatBubble"}${isVoid ? " chatBubbleVoid" : ""}` });
       bubble.append(el("div", { className: "chatBubbleText", textContent: msg.text }));
       wrapB.append(bubble);
       const timeRow = el("div", { className: "chatBubbleTime" });
@@ -73422,7 +73458,7 @@ ${Math.round(plan.beforeBytes / 1024)}KB \u2192 ${Math.round(plan.afterBytes / 1
       const avatar = typeof actor?.img === "string" && actor.img && actor.img.length <= 2048 ? el("img", { className: "chatAvatar", src: actor.img, alt: "" }) : null;
       const wrapB = el("div", { className: "chatBubbleWrapper" });
       if (!isSelf) wrapB.append(el("div", { className: "chatBubbleSender", textContent: memberName(actor) || actorUid, ...receiptedOnly ? {} : recoveryPlayerTitle(actorUid) }));
-      const bubble = el("div", { className: "chatBubbleAction" });
+      const bubble = el("div", { className: isVoid ? "chatBubbleAction chatBubbleVoid" : "chatBubbleAction" });
       bubble.style.borderColor = color;
       const labelSpan = el("span", { textContent: label });
       labelSpan.style.color = color;

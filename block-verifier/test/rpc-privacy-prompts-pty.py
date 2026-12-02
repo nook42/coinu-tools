@@ -204,7 +204,9 @@ def save_from_cli(value, work):
         echo = b""
         os.write(master, value.encode() + b'\r')
         pump_until(lambda: output.count(b'Choose an Ethereum RPC') == 2)
-        assert json.loads((directory / 'verifier-config.json').read_text())['customRpcs'] == [value], "HEADどおり入力を保存する"
+        # 便 RPCSAVE: 接続に失敗した入力は保存しない（保存は接続に成功した後だけ）
+        config_path = directory / 'verifier-config.json'
+        assert not config_path.exists() or value not in json.loads(config_path.read_text()).get('customRpcs', []), "接続に失敗した入力を保存した"
         assert not echo, "秘密の入力が端末のエコーに出た"
         if len(value) >= 16: assert value.encode() not in output, "URLまたは不正入力が接続失敗で漏れた"
         assert termios.tcgetattr(slave) == initial, "stdoutパイプの実CLIで入力後に端末設定を戻す"

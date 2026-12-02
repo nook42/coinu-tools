@@ -280,8 +280,9 @@ const MIRRORS = [
     // 2026-11-26 便 REPLY・STAMP（返信の引用・発言へのスタンプ）: 前方に足した import・prop の行で +1 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-26 便 STAMP（発言として送る形）・LIKE（いいね）: 前方に足した行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-26 便 LIKE（反証 v2 の直し）: 前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
-    startLine: 1118,
-    endLine: 1172,
+    // 2026-11-29 便 AWAYBTN（「離席」ボタン・離席の戻り方）: 前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は byte 不変）。
+    startLine: 1124,
+    endLine: 1178,
     sha256: 'f0a85e6c5ff2edf6c339ce7a5c5e5621dba27b42f8cd11526c195bcfc91736cf',
     mirrorFile: 'src/recovery/relay-verify.js',
     mirrorSignature: 'export function makeVerifyRelayInner(getMembers, blockNum, groupId, maxMessages = 100) {',
@@ -299,8 +300,12 @@ const MIRRORS = [
     // 2026-11-26 便 STAMP（発言として送る形）・LIKE（いいね）: 前方に足した行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-26 便 VOTEEXTRA（投票済みの表示）: ChatPhase の前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-26 便 VOTEEXTRA（反証の直し）: ChatPhase の前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
-    startLine: 282,
-    endLine: 294,
+    // 2026-11-28 便 FARMWARN（会話数を稼ぐ連打の密告の推奨・公式だけ）: ChatPhase の前方に足した行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    // 2026-11-29 便 AWAYBTN（「離席」ボタン・離席の戻り方）: 前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は byte 不変）。
+    // 2026-11-29 便 LIKEVIEW（観戦の画面のいいねの確かめを ChatPhase に置いた）: 前方の import 2行と確かめの行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    // 2026-11-30 便 STAMPSIZE・SOUNDVOL・SOUNDTONE の merge（前方の行）と便 CHATICONS（スマホのチャット画面の「離席」「送信」のアイコン・送信のボタンの中身だけ）で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    startLine: 299,
+    endLine: 311,
     sha256: 'ee4215ec57745f108e5db9f6ff196ed74f70d9902312ad7e8a0a80041cef9a3e',
     mirrorFile: 'src/recovery/app.js',
     mirrorParts: [
@@ -341,9 +346,17 @@ const MIRRORS = [
     // 2026-11-26 便 CAPWARN（Lean の直し）: ChatPhase の前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-26 便 VOTEEXTRA（投票済みの表示）: ChatPhase の前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-26 便 VOTEEXTRA（反証の直し）: ChatPhase の前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
-    startLine: 365,
-    endLine: 387,
-    sha256: '385afcbfcf7bc432d6caf8b75597672b69f6bab7483e36136643ad8bd7e32712',
+    // 2026-11-28 便 FARMWARN（会話数を稼ぐ連打の密告の推奨）: handleSend の中身が変わった（3つの上限の確かめの後に
+    //   `if (farmSendNeedsConfirm(text, 'input')) return;` の1行＝この送信で初めて連打の条件に当たるなら送らずに確かめの窓を出す・
+    //   「発信する」で commitFarmSend が同じ上限を確かめ直して送る）。再レビュー: 連打の検知と確かめは公式だけの表示の誘導で、
+    //   復元には入れない（仕様書 §6.10「連打の密告の推奨」）。送れない文を決める4ゲートは変わらないので、ミラー（chatSendBlockReason）は
+    //   今のまま。窓を新しい handleSend 全体（前方の行で動いた位置）へ付け直し、sha256 を更新した。
+    // 2026-11-29 便 AWAYBTN（「離席」ボタン・離席の戻り方）: 前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は byte 不変）。
+    // 2026-11-29 便 LIKEVIEW（観戦の画面のいいねの確かめを ChatPhase に置いた）: 前方の import 2行と確かめの行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    // 2026-11-30 便 STAMPSIZE・SOUNDVOL・SOUNDTONE の merge（前方の行）と便 CHATICONS（スマホのチャット画面の「離席」「送信」のアイコン・送信のボタンの中身だけ）で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    startLine: 392,
+    endLine: 415,
+    sha256: '8e14622e405f3e1ffa5e57e1502d2796985c0063a604929d93f030d8440b26d2',
     mirrorFile: 'src/recovery/app.js',
     mirrorSignature: 'function chatSendBlockReason(text) {',
     mirrorSha256: 'b0efdf815247aeef164a6e976463c02a39e02b35b300c50dbfae9bffcb4f2b05',
@@ -390,8 +403,9 @@ const MIRRORS = [
     // 2026-11-26 便 REPLY・STAMP（返信の引用・発言へのスタンプ）: 前方に足した import・prop の行で +1 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-26 便 STAMP（発言として送る形）・LIKE（いいね）: 前方に足した行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-26 便 LIKE（反証 v2 の直し）: 前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
-    startLine: 1175,
-    endLine: 1218,
+    // 2026-11-29 便 AWAYBTN（「離席」ボタン・離席の戻り方）: 前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は byte 不変）。
+    startLine: 1181,
+    endLine: 1224,
     sha256: 'd09af814385d5ddb7d8e2cdb580dc1e7f42b16d18edcbc8faee5048597cb76ad',
     mirrorFile: 'src/recovery/relay-client.js',
     mirrorSignature: '  async _verifyChat(msg) {',
@@ -431,8 +445,13 @@ const MIRRORS = [
     // 2026-11-26 便 VOTEEXTRA（反証の直し）: ChatPhase の前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-26 便 STAMPFIX（スタンプの発言に返信・いいねを出さない）: ChatPhase の前方（発言の行の関数）に足した2行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-27 便 SIDES（メンバーでない人が見るチャットの左右の振り分け）: ChatPhase の前方に足した useMemo・prop・onRight の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
-    startLine: 1180,
-    endLine: 1183,
+    // 2026-11-28 便 FARMWARN（会話数を稼ぐ連打の密告の推奨・公式だけ）: ChatPhase の前方に足した行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    // 2026-11-29 便 AWAYBTN（「離席」ボタン・離席の戻り方）: 前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は byte 不変）。
+    // 2026-11-29 便 LIKEVIEW（観戦の画面のいいねの確かめを ChatPhase に置いた）: 前方の import 2行と確かめの行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    // 2026-11-30 便 STAMPSIZE・SOUNDVOL・SOUNDTONE の merge（前方の行）と便 CHATICONS（スマホのチャット画面の「離席」「送信」のアイコン・送信のボタンの中身だけ）で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    // 2026-11-30 便 CHATICONS の続き（離席を ☺ の左へ入れ替え・注の1行）: 前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    startLine: 1389,
+    endLine: 1392,
     sha256: 'd094f4d3dc282229ddf76e8c5066c511304d97544e83cad26ec2bff7afb16473',
     mirrorFile: 'src/recovery/app.js',
     mirrorSignature: 'export function isTimestampVisible(timestamp, nowMs) {',

@@ -102,10 +102,10 @@ MIRROR 行は **正典ソースの該当行範囲**（1-indexed、`\n` 結合・
 | vendor path | source path | sha256 | type |
 |---|---|---|---|
 | `vendor/workers/auth_workers/lib/cors.js` | `workers/auth_workers/lib/cors.js` | `bcfcfc13e854eafcc6636b74a1498e29d41fb6c210712987037c7b638ca3d296` | COPY |
-| `vendor/workers/game_workers/game-master-DO.js` | `workers/game_workers/game-master-DO.js` | `ea94fd3d7e0e68a4f151deba497af5c93f7d600f131d498426adb084129563c4` | COPY |
+| `vendor/workers/game_workers/game-master-DO.js` | `workers/game_workers/game-master-DO.js` | `f0e30eac3f337a65936e99e9aad4278d1e51231c2f07c26cd76bd1b1efb153fc` | COPY |
 | `vendor/workers/game_workers/lib/roster-anchor-rule.js` | `workers/game_workers/lib/roster-anchor-rule.js` | `182deb697a5162478af2fc136b41619199b5796677a67fc09d8096a6e0d04453` | COPY |
 | `vendor/workers/game_workers/lib/roster-canonical.js` | `workers/game_workers/lib/roster-canonical.js` | `03e771389271388cc3433f57e5bf8013830a451ad1c3fad741b052262bf6d0ce` | COPY |
-| `vendor/workers/game_workers/chat-game-DO.js` | `workers/game_workers/chat-game-DO.js` | `8e7327c6620a091ea34c4bfcafedc70d06c10afab7e837915ceec0146a6254fb` | COPY |
+| `vendor/workers/game_workers/chat-game-DO.js` | `workers/game_workers/chat-game-DO.js` | `7f6c0ae095f298b55c5605e4f1f830c0814d842c985201eb0df228e3f71b47dd` | COPY |
 | `vendor/workers/game_workers/lib/reaction.js` | `workers/game_workers/lib/reaction.js` | `167fef1444fc2e526894fe9cd360e25e93297b27c4484dd53af0b0257aaeee97` | COPY |
 | `vendor/workers/game_workers/lib/protocol-v2.js` | `workers/game_workers/lib/protocol-v2.js` | `6e7a9eb7b6b619481de7799df812290be3afcb244a51fbc839082a0b542e5a69` | COPY |
 | `vendor/workers/game_workers/lib/submission-limits.js` | `workers/game_workers/lib/submission-limits.js` | `22976d4c33b8d4e793b4c26910c7185cb09ff80705f7b80d1791353bf1e6056b` | COPY |
@@ -142,7 +142,7 @@ MIRROR 行は **正典ソースの該当行範囲**（1-indexed、`\n` 結合・
 | `src/stages/results.js runAutoDistribute` | `workers/game_workers/game-master-DO.js:17352-17477`（`autoDistribute` の点数計算部＝B1 オンチェーン再検証 → memberResults（適格帯判定込み）→ COINU 按分 → 50/50 Split） | `1df9664d0e69182291d074fae90dff646eebe257ce47a6d3b07a72e4ba22060b` | MIRROR |
 | `src/stages/grouping.js toPublishedShape` | `workers/game_workers/game-master-DO.js:18675-18681`（`createGroupSummary` 内の公開 `groups` 写像） | `8c0caf301712ae3b40201922a1810e04190e1199fb2f573ff4721199786022d6` | MIRROR |
 | `src/stages/grouping.js countGroupsByLang` | `workers/game_workers/game-master-DO.js:18687-18697` | `46451a5b65b4a77861508ec844322cf4e47a0edd66776dc16b604841cf7a38ae` | MIRROR |
-| `src/stages/results.js rosterMembersOf` | `workers/game_workers/chat-game-DO.js:861-879`（`publishRosterFile` の canonicalRosterText 呼び出し・R2公開。公開キャッシュ喪失時にアンカー済み sha256 の照合相手を再構成するために要る） | `1e548c657d58f66ed592d2af8199e1aa5aa5092456c69dec9a6502f9684f33c2` | MIRROR |
+| `src/stages/results.js rosterMembersOf` | `workers/game_workers/chat-game-DO.js:869-887`（`publishRosterFile` の canonicalRosterText 呼び出し・R2公開。公開キャッシュ喪失時にアンカー済み sha256 の照合相手を再構成するために要る） | `1e548c657d58f66ed592d2af8199e1aa5aa5092456c69dec9a6502f9684f33c2` | MIRROR |
 | `src/stages/results.js reconstructedRosterIndexSha256` | `workers/game_workers/game-master-DO.js:7451-7476`（`buildRosterIndex` と `publishRosterIndexBestEffort` 呼び手の groupId sort。配列添字以外の uid は挿入順） | `ebde280106257101672f3c27f9996225f96a142f9022d0fa2efaa5b5d630cb61` | MIRROR |
 | `src/stages/results.js reconstructCanonicalRosterPayloads index order` | `workers/game_workers/game-master-DO.js:7511-7514`（`rebuildAndPublishRosterManifest` の index 用 groupId sort と indexText） | `9e4206afcf1aa3579903b523eb55dde7ef7c5c4be9641a9f8a2224dbe3329c84` | MIRROR |
 | `src/stages/results.js reconstructCanonicalRosterPayloads manifest order` | `workers/game_workers/game-master-DO.js:7547-7548`（同関数の groups.sort と manifestText） | `6a41a1467ea787aa4dc9942ee15a46be57f83fa5e76eba6f09abca3c37a61f56` | MIRROR |
@@ -364,3 +364,9 @@ MIRROR 行は **正典ソースの該当行範囲**（1-indexed、`\n` 結合・
 > **2026-11-01 WR-E2E-AUTOZK-FIX2:** Evidence の窓の正常な確定待ちの応答・固定期限・監視を正典 GM から COPY。GM MIRROR は旧本文の一意一致で行位置だけ更新し、本文 hash と照合規則は不変。
 
 > **2026-11-01 WR-E2E-AUTOZK-FIX3:** GM の monitor 既知flagの型、正常待ち予約失敗の失敗会計、前ブロック待ち返却前の有限開始窓再読を正典から byte-exact に COPY。MIRROR は旧本文の同長窓が新正典に一意一致することを確認し、本文hashを変えず位置だけ更新。復元 dist は規定 bundle で再生成し2回のバイト一致を検査する。
+
+> **2026-11-29 便 LIKEVIEW:** `chat-game-DO.js` の live のスナップショットに押しているいいね（`reactions`）と、開始待機・チャット中の予定時刻（`availability`・`everOnlineUids`）を載せ、いいね・予定時刻の設定と受け取りの後に更新を予約する変更を正典から byte-exact に COPY した（表示だけ・採点に関わらない）。
+
+> **2026-11-29 便 LIKEVIEW（反証 v2 の直し）:** `chat-game-DO.js` の `handleInvalidateNoGame` で live のスナップショットを強制で書き直す（予定時刻を残さない）変更を正典から byte-exact に COPY した。
+
+> **2026-11-29 便 KEEPRETURN:** チャット中にオンラインになった人の予定時刻を、時刻が過ぎた値だけ消すようにした `chat-game-DO.js`（`isAvailabilityReached`・`noteOnlineDuringChat`）を正典から byte-exact に COPY。表示だけの値で採点は不変。`rosterMembersOf` の19行窓は旧 sha256 の全走査で唯一一致した 869-887 へ行番号だけ動かした（窓の sha256 と本体は不変）。

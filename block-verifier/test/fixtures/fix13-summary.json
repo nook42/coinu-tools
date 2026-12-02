@@ -36,7 +36,8 @@
       "  ・Stage C — Lock eligibility at the lottery block",
       "  ・Stage C — Scoring and reward amounts",
       "  ・Stage C — Result and claim windows",
-      "  ・Stage C — State at proof time"
+      "  ・Stage C — State at proof time",
+      "  ・Stage C stops when reading Evidence, so scoring, rewards and ZKP are not reached"
     ],
     "guarantees": {
       "entries": "The entry data published under {entriesUrl} is guaranteed to be the data used for the lottery.",
@@ -90,7 +91,8 @@
       "  ・Stage C — 抽選時点のロックの適格性",
       "  ・Stage C — 採点と報酬の額",
       "  ・Stage C — 結果確定と請求の期間",
-      "  ・Stage C — 証明の時点の状態"
+      "  ・Stage C — 証明の時点の状態",
+      "  ・Stage C の Evidence の読み出しで止まり、採点と報酬・ZKP まで届きません"
     ],
     "guarantees": {
       "entries": "{entriesUrl} 以下で公開されている応募データは、抽選に使われたものであることが保証されます。",
@@ -144,7 +146,8 @@
       "  ・Stage C — 抽选时的锁定资格",
       "  ・Stage C — 评分和奖励金额",
       "  ・Stage C — 结果和领取期间",
-      "  ・Stage C — 证明时点的状态"
+      "  ・Stage C — 证明时点的状态",
+      "  ・Stage C 在读取 Evidence 时停止，无法到达评分、奖励与 ZKP"
     ],
     "guarantees": {
       "entries": "可以保证，{entriesUrl} 下公开的报名数据就是抽选所使用的数据。",

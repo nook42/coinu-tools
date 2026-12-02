@@ -30,7 +30,7 @@ import { createPublicClient, http, fallback, parseAbiItem, toFunctionSelector, d
 import { mainnet } from 'viem/chains';
 import { getLogs as getLogsAction } from 'viem/actions';
 import { displayRpcUrl } from './rpc-privacy.js';
-import { archiveProbe, ArchiveUnavailableError, historicalStateFailure, isLogRangeFailure } from './archive.js';
+import { archiveProbe, ArchiveUnavailableError, historicalStateFailure, isLogRangeFailure, isFixedWidthLogPlanLimit, markLogsUnavailable } from './archive.js';
 import { LEGACY_HASH_STORAGE_ALLOWLIST } from '../../Hardhat/bitcoinu/scripts/lib/collect-zkp-input.mjs';
 import { getLogsAdaptive } from '../vendor/workers/game_workers/lib/getlogs-adaptive.js';
 
@@ -535,8 +535,13 @@ export function createChain(cfg, ui = null, transportOverride = null) {
         }
       }
       // 全滅: 平易なヒントを付けて元エラーを投げる
-      const hint = ui ? ui.t('main.logsUnavailable') : 'eth_getLogs failed on the selected RPC and all public fallbacks — use a personal RPC URL (e.g. a free Alchemy/Infura account) as a custom RPC';
+      const hint = ui ? ui.t('main.logsUnavailable') : 'eth_getLogs failed on the selected RPC and all public fallbacks — choose an RPC that can read historical records over wide ranges (e.g. Tenderly\'s public RPC, or a paid Alchemy plan)';
       primaryErr.message = `${hint}\n--- original error ---\n${primaryErr.message}`;
+      // 便 RPCHINT: 選んだノードの拒否が「過去の記録を読めない」型か、プランで固定の幅の上限
+      // （RPC の応答の構造だけで分類）のときだけ印を付ける。件数の上限・混雑などは今までどおり予期しないエラーのまま。
+      if (historicalStateFailure(primaryErr) === 'archive_unavailable' || isFixedWidthLogPlanLimit(primaryErr)) {
+        markLogsUnavailable(primaryErr, urls.map(displayRpcUrl).join(', '));
+      }
       throw primaryErr;
     }
   };

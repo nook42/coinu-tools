@@ -1135,11 +1135,33 @@ assert.doesNotMatch(t5bHook, /if \(clockWarning\.warning\) void publishPresence\
   const isIdleTimer = ({ ancestors }) => ancestors.some((ancestor) =>
     ancestor.type === 'CallExpression' && ancestor.callee?.name === 'setInterval'
       && ancestor.arguments?.[1]?.value === 15000);
-  assert.equal(awayCalls.length, 2, 'C3c: only other-session effect and idle timer publish away');
+  // 便 AWAYBTN（2026-11-29）: 10分の離席の away は enterAway（useCallback）へ移り、15秒の判定と
+  // 「離席」ボタン（setAvailabilityAndGoAway）だけがそれを呼ぶ。時計の警告から away を出さないことは変えない。
+  const isEnterAway = ({ ancestors }) => ancestors.some((ancestor) =>
+    ancestor.type === 'VariableDeclarator' && ancestor.id?.name === 'enterAway');
+  assert.equal(awayCalls.length, 2, 'C3c: only other-session effect and the ordinary away entry publish away');
   assert.equal(awayCalls.filter(isOtherSessionEffect).length, 1,
     'C3c: the only away effect belongs to the other-session warning');
-  assert.equal(awayCalls.filter(isIdleTimer).length, 1,
+  assert.equal(awayCalls.filter(isEnterAway).length, 1,
+    'C3c: the ordinary away entry retains its away call');
+  const enterAwayCalls = [];
+  const visitEnter = (node, ancestors = []) => {
+    if (!node || typeof node !== 'object') return;
+    if (node.type === 'CallExpression' && node.callee?.name === 'enterAway') enterAwayCalls.push({ node, ancestors });
+    for (const [key, value] of Object.entries(node)) {
+      if (key === 'loc' || key === 'start' || key === 'end' || key === 'extra') continue;
+      if (Array.isArray(value)) value.forEach((child) => visitEnter(child, [...ancestors, node]));
+      else if (value && typeof value === 'object') visitEnter(value, [...ancestors, node]);
+    }
+  };
+  visitEnter(ast);
+  const isAwayButton = ({ ancestors }) => ancestors.some((ancestor) =>
+    ancestor.type === 'VariableDeclarator' && ancestor.id?.name === 'setAvailabilityAndGoAway');
+  assert.equal(enterAwayCalls.length, 2, 'C3c: the away entry is called only by the idle timer and the away button');
+  assert.equal(enterAwayCalls.filter(isIdleTimer).length, 1,
     'C3c: the ordinary inactivity timer retains its away call');
+  assert.equal(enterAwayCalls.filter(isAwayButton).length, 1,
+    'C3c: the away button enters away through the same entry');
   const onopen = t5bBetween(t5bHook, '      ws.onopen = () => {', '      ws.onmessage =');
   assert.match(onopen, /if \(receiptIssuanceBlocked\(\)\) ws\.send\(JSON\.stringify\(\{ type: 'set_presence', state: 'away' \}\)\)/,
     'C3c: WS onopen sends away only through the shared gate');

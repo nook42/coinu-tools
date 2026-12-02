@@ -1676,6 +1676,7 @@ function handleObservedActions(raw) {
 // ============================================================
 // v3.3追補: 在席（アクティブ）判定。クリック/入力/スクロール/（タブが前面の時の）マウス移動が
 // IDLE_TIMEOUT_MS(10分) 検知されないと away になり、その間は受領証明を発行しない。
+// 離席の間に戻るのはクリック（タップ）かキーだけ（便 AWAYBTN）。
 // away/active の変化は署名付き presence として P2P に配り、他メンバー画面の「オフライン/復帰予定」
 // 表示に反映させる。採点には一切影響しない（本体 useGameWebSocket と同一仕様）。
 // ============================================================
@@ -1697,6 +1698,20 @@ async function publishPresence(nextState) {
 }
 
 function markActive() {
+  // 便 AWAYBTN（2026-11-29・本体 useGameWebSocket と同じ）: 在席の間は、どの操作でも10分の数え直しをする。
+  // 離席の間は、クリック（携帯ではタップ）とキーだけが戻す（resumeFromAway）。マウスの移動・ホイール・
+  // 指の触れ始め・押し始めでは戻らず、数え直しもしない。
+  if (state.away) return;
+  state.lastActivityAt = Date.now();
+}
+
+// 本体 useGameWebSocket の AWAY_RESUME_ARM_MS と同じ（反証 AB-R01）。修飾キーだけの keydown でも戻る（本体と同じ・2026-11-30）
+const AWAY_RESUME_ARM_MS = 600;
+
+function resumeFromAway(event) {
+  if (event && event.isTrusted === false) return; // 戻すのは人の操作だけ
+  if (event && event.type === 'keydown' && event.repeat === true) return;
+  if (state.away && Date.now() - (state.awayEnteredAt ?? -Infinity) < AWAY_RESUME_ARM_MS) return;
   state.lastActivityAt = Date.now();
   if (state.away) {
     if (state.awayIntervals.length) state.awayIntervals[state.awayIntervals.length - 1].end = clientNow();
@@ -1713,8 +1728,11 @@ function setupActivityTracking() {
   // scroll は使わない（新着で自動スクロールすると発火し「放置＝操作扱い」になるため）。
   // 人のスクロール操作は wheel / touchstart / pointerdown / keydown で拾える。
   const opts = { passive: true, capture: true };
-  for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) {
+  for (const ev of ['pointerdown', 'wheel', 'touchstart']) {
     window.addEventListener(ev, markActive, opts);
+  }
+  for (const ev of ['click', 'keydown']) {
+    window.addEventListener(ev, resumeFromAway, opts);
   }
   // マウス移動はタブが前面の時のみ（5秒に1回だけ反映）
   window.addEventListener('mousemove', () => {
@@ -1735,6 +1753,7 @@ function setupActivityTracking() {
     }
     if (!state.away && Date.now() - state.lastActivityAt >= IDLE_TIMEOUT_MS) {
       state.awayIntervals.push({ start: clientNow(), end: Infinity });
+      state.awayEnteredAt = Date.now();
       state.away = true;
       publishPresence('away');
       renderGame();
@@ -4071,7 +4090,7 @@ function renderChatLog({ receiptedOnly = false } = {}) {
     const rowEl = el('div', { className: self ? 'chatRowSelf' : 'chatRow' });
     const wrapB = el('div', { className: 'chatBubbleWrapper' });
     if (!self) wrapB.append(el('div', { className: 'chatBubbleSender', textContent: memberName(m) || msg.uid, ...(receiptedOnly ? {} : recoveryPlayerTitle(msg.uid)) }));
-    const bubble = el('div', { className: self ? 'chatBubbleSelf' : 'chatBubble' });
+    const bubble = el('div', { className: `${self ? 'chatBubbleSelf' : 'chatBubble'}${isVoid ? ' chatBubbleVoid' : ''}` });
     bubble.append(el('div', { className: 'chatBubbleText', textContent: msg.text }));
     wrapB.append(bubble);
     const timeRow = el('div', { className: 'chatBubbleTime' });
@@ -4118,7 +4137,7 @@ function renderChatLog({ receiptedOnly = false } = {}) {
     const avatar = typeof actor?.img === 'string' && actor.img && actor.img.length <= 2048 ? el('img', { className: 'chatAvatar', src: actor.img, alt: '' }) : null;
     const wrapB = el('div', { className: 'chatBubbleWrapper' });
     if (!isSelf) wrapB.append(el('div', { className: 'chatBubbleSender', textContent: memberName(actor) || actorUid, ...(receiptedOnly ? {} : recoveryPlayerTitle(actorUid)) }));
-    const bubble = el('div', { className: 'chatBubbleAction' });
+    const bubble = el('div', { className: isVoid ? 'chatBubbleAction chatBubbleVoid' : 'chatBubbleAction' });
     bubble.style.borderColor = color;
     const labelSpan = el('span', { textContent: label });
     labelSpan.style.color = color;

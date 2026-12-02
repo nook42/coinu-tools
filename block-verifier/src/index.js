@@ -15,7 +15,7 @@ import {
   emergencyApplicantSelectionUsageError, loadConfig, parseArgv, saveConfig,
 } from './config.js';
 import { createChain } from './chain.js';
-import { conciseRpcText, ArchiveUnavailableError } from './archive.js';
+import { conciseRpcText, ArchiveUnavailableError, logsUnavailableFailure } from './archive.js';
 import { createLocalR2, createR2 } from './r2.js';
 import { createPrompts } from './prompts.js';
 import { createReport, displayParams, messageId, stageVerdictIssues } from './report.js';
@@ -162,6 +162,39 @@ export function providerRpcUrl(provider, key) {
   return base + encodeURIComponent(key.trim());
 }
 
+// 便 RPCSAVE（2026-12-01）: 保存したノードの一覧の表示。見分けがつき、鍵は末尾4字だけ。
+// Alchemy・Infura はキー（URL の最後の段）の末尾4字、それ以外は今の伏せ字（displayRpcUrl）。
+export function savedRpcLabel(url, t) {
+  let parsed = null;
+  try { parsed = new URL(url); } catch { /* 読めない URL は伏せ字の決まりに任せる */ }
+  const provider = parsed?.protocol === 'https:' && parsed.host === 'eth-mainnet.g.alchemy.com' && parsed.pathname.startsWith('/v2/') ? 'Alchemy'
+    : parsed?.protocol === 'https:' && parsed.host === 'mainnet.infura.io' && parsed.pathname.startsWith('/v3/') ? 'Infura' : null;
+  if (provider && !parsed.search && !parsed.hash && !parsed.username && !parsed.password) {
+    let key = '';
+    try { key = decodeURIComponent(parsed.pathname.slice(4)); } catch { key = ''; }
+    if (key.length >= 8 && !key.includes('/')) return t('main.rpcSavedKey', { provider, tail: key.slice(-4) });
+  }
+  return t('main.rpcSavedCustom', { url: displayRpcUrl(url) });
+}
+
+// 接続に成功した URL だけを保存する（失敗した URL を残さない）。
+// 書けない場所でも、接続済みの検証は止めない（保存できなかったことは OS のエラー文で知らせる・鍵は伏せる）。
+function rememberRpc(cfg, ui, url, kind) {
+  const saved = cfg.customRpcs || [];
+  if (saved.includes(url)) return;
+  let savedPath;
+  try {
+    savedPath = saveConfig({ customRpcs: [...saved, url] }, cfg.savedConfigPath);
+  } catch (e) {
+    ui.warn(redactRpcText(String(e?.message ?? e), [...configRpcUrls(cfg), url]));
+    return;
+  }
+  cfg.customRpcs = [...saved, url];
+  ui.println(kind === 'custom'
+    ? ui.t('main.rpcCustomSaved', { path: savedPath })
+    : ui.t('main.rpcKeySaved', { provider: kind, path: savedPath }));
+}
+
 export async function setupChain(cfg, ui, prompts, connect = tryConnect) {
   const fromFlag = (cfg.flags?.rpc?.length ?? 0) > 0;
   const preset = Array.isArray(cfg.rpcUrls) && cfg.rpcUrls.length > 0;
@@ -173,10 +206,27 @@ export async function setupChain(cfg, ui, prompts, connect = tryConnect) {
   }
   for (;;) {
     ui.section(ui.t('main.sectionNode'));
-    const idx = await prompts.choice(ui.t('main.rpcPrompt'), [
+    // 便 RPCSAVE: 保存したノードがあれば最初の選択肢にする。無ければ今の4択のまま。
+    // 旧版が接続の前に保存した URL として読めない項目（打ち間違い・素の鍵）は、最初の選択肢に出さない。
+    const saved = (cfg.customRpcs || []).filter((u) => displayRpcUrl(u) !== INVALID_RPC_URL);
+    const offset = saved.length > 0 ? 1 : 0;
+    const choice = await prompts.choice(ui.t('main.rpcPrompt'), [
+      ...(offset ? [ui.t('main.rpcSavedOption')] : []),
       ui.t('main.rpcPublicnode'), ui.t('main.rpcAlchemy'), ui.t('main.rpcInfura'), ui.t('main.rpcCustomOption'),
     ], { defaultIndex: 0 });
     let url;
+    let kind = null;
+    if (offset && choice === 0) {
+      let pick = 0;
+      if (saved.length > 1) {
+        ui.section(ui.t('main.sectionSavedRpc'));
+        pick = await prompts.choice(ui.t('main.rpcSavedPrompt'), saved.map((u) => savedRpcLabel(u, ui.t)), { defaultIndex: 0 });
+      }
+      const chain = await connect(cfg, ui, [saved[pick]]);
+      if (chain) return chain;
+      continue;
+    }
+    const idx = choice - offset;
     if (idx === 0) {
       ui.section(ui.t('main.publicnodeTitle'));
       for (const line of publicnodeExplanation(ui.t)) ui.println(line);
@@ -190,26 +240,19 @@ export async function setupChain(cfg, ui, prompts, connect = tryConnect) {
       const key = await prompts.text(ui.t('main.rpcApiKey', { provider: idx === 1 ? 'Alchemy' : 'Infura' }), { secret: true });
       if (!key.trim()) continue;
       url = providerRpcUrl(idx === 1 ? 'alchemy' : 'infura', key);
+      kind = idx === 1 ? 'Alchemy' : 'Infura';
     } else {
       ui.section(ui.t('main.sectionCustomRpc'));
-      // 保存済みの独自URLも、伏せた表示から選べる。最初の一覧は常に4択。
-      const saved = cfg.customRpcs || [];
-      if (saved.length) {
-        const pick = await prompts.choice(ui.t('main.rpcCustomPrompt'), [
-          ...saved.map(displayRpcUrl), ui.t('main.rpcCustomOption'),
-        ], { defaultIndex: saved.length });
-        if (pick < saved.length) url = saved[pick];
-      }
-      if (!url) url = (await prompts.text(ui.t('main.rpcCustomUrl'), { secret: true })).trim();
+      // 便 RPCSAVE: 保存した URL は最初の選択肢から選ぶ。ここは新しい URL の入力だけ。
+      url = (await prompts.text(ui.t('main.rpcCustomUrl'), { secret: true })).trim();
       if (!url) continue;
-      if (!saved.includes(url)) {
-        cfg.customRpcs = [...saved, url];
-        const savedPath = saveConfig({ customRpcs: cfg.customRpcs }, cfg.savedConfigPath);
-        ui.println(ui.t('main.rpcCustomSaved', { path: savedPath }));
-      }
+      kind = 'custom';
     }
     const chain = await connect(cfg, ui, [url]);
-    if (chain) return chain;
+    if (chain) {
+      if (kind) rememberRpc(cfg, ui, url, kind);
+      return chain;
+    }
   }
 }
 
@@ -488,6 +531,15 @@ export async function verifyOneBlock(cfg, chain, ui, blockNum, { entrySessions =
       ctx.data.stopReason = 'not_ready';
       report.unverified('check.main.fatal', e, { reason: 'archive_unavailable' });
       ui.warn(ui.t('reason.archiveUnavailable'));
+    } else if (!cfg.emergencySource && logsUnavailableFailure(e)) {
+      // 便 RPCHINT: 選んだノードが過去ログを断って止まった。運営の結果の不一致ではないので
+      // FAIL（exit 2）にも fatal（exit 3）にも数えず、未検証の停止（partial・exit 1）にする。
+      // 緊急モードは従来どおり fatal（止まった検証から結果一式を書き出させない・反証 F1）。
+      stopped = true;
+      ctx.data.stopReason = 'not_ready';
+      const { node } = logsUnavailableFailure(e);
+      report.nodeLimited('check.main.fatal', e, { node });
+      ui.warn(ui.t('summary.logsUnavailableStop', { node }));
     } else {
       // 予期しないエラーでも到達分のまとめは必ず出す（G4: fatal は check.main.fatal で可視化・exit 3）
       fatal = true;

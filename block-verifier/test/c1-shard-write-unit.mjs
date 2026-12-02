@@ -224,15 +224,46 @@ async function runQuiet(world, fn) {
   ok('T1 リクエストは1回（1チャンク）', world.requests.length === 1, String(world.requests.length));
   const sent = world.requests[0]?.body?.members || [];
   const depRows = sent.filter(m => m.role === 'depositor');
-  ok('T1b 支援者レコードは1件にdedup（3デポジット・自己は除外）',
-    depRows.length === 1 && depRows[0].uid === '900002' && depRows[0].playerUid === '900001',
+  // 便 LOCKOWNERCOUNT（2026-11-29）: 自己デポジットもグループ分けの時点で書く（以前は除外）。
+  const extRows = depRows.filter(m => m.uid === '900002');
+  const selfRows = depRows.filter(m => m.uid === '900001');
+  ok('T1b 支援者レコードは1件にdedup（3デポジット）＋自己デポジット1件',
+    depRows.length === 2 && extRows.length === 1 && extRows[0].playerUid === '900001'
+      && selfRows.length === 1 && selfRows[0].playerUid === '900001' && selfRows[0].groupId === 0,
     JSON.stringify(depRows));
   const bWin = winOf(world.shard, '900002');
   ok('T1c 支援者の通知エントリーは1件', (bWin?.[BLOCK]?.game_deposits || []).length === 1, JSON.stringify(bWin));
-  ok('T1d プレイヤーAのgame書き込み', winOf(world.shard, '900001')?.[BLOCK]?.game?.groupId === 0);
-  ok('T1e 支援者のCASは1回', world.shard.stats.blobUpdates['900002'] === 1,
+  const aWin = winOf(world.shard, '900001');
+  ok('T1d プレイヤーAのgame書き込み', aWin?.[BLOCK]?.game?.groupId === 0);
+  ok('T1d2 プレイヤーAの自己デポジットもgame_depositsに1件（グループ分けの時点）',
+    (aWin?.[BLOCK]?.game_deposits || []).length === 1
+      && aWin[BLOCK].game_deposits[0].playerUid === '900001'
+      && aWin[BLOCK].game_deposits[0].groupId === 0
+      && aWin[BLOCK].game_deposits[0].phase === 'waiting',
+    JSON.stringify(aWin));
+  ok('T1e 支援者のCASは1回・プレイヤーA（game＋自己デポジット）のCASも1回',
+    world.shard.stats.blobUpdates['900002'] === 1 && world.shard.stats.blobUpdates['900001'] === 1,
     JSON.stringify(world.shard.stats.blobUpdates));
-  ok('T1f 戻り値=総書き込み行数・エラー0', result.totalWritten === 2 && result.totalErrors === 0, JSON.stringify(result));
+  ok('T1f 戻り値=総書き込み行数・エラー0', result.totalWritten === 3 && result.totalErrors === 0, JSON.stringify(result));
+
+  // 同じ世界で結果を書く: 自己デポジットはグループ分けの行（depositIdなし）の隣に結果の行が足される
+  // （外部支援者と同じ形）。報酬・請求の読み手は result のある行だけを使う。
+  const allGroupResults = [{ groupId: 0, members: [
+    { uid: '900001', depositPoints: 10, bonusPoints: 0, totalPoints: 10, isDisqualified: false, disqualifyReason: null, btcuReward: '1000' },
+  ] }];
+  const depositorResults = [
+    { groupId: 0, playerUid: '900001', depositorUid: '900001', depositId: 'd4', btcuReward: '7' },
+  ];
+  await runQuiet(world, () => world.gm.writeGameResultsToShards(BLOCK, allGroupResults, depositorResults));
+  const aDeps = winOf(world.shard, '900001')?.[BLOCK]?.game_deposits || [];
+  const aWithResult = aDeps.filter(d => d.result);
+  // 本番では advancePhase('completed') が /update-game-phase（T6 の経路）で全行を completed にしてから
+  // 結果を書くので、グループ分けの行も completed になっている。この世界はフェーズ更新を挟まないので waiting のまま。
+  ok('T1g 結果の後: 自己デポジットはグループ分けの行（depositIdなし）＋結果の行（d4・completed）',
+    aDeps.length === 2 && aWithResult.length === 1 && aWithResult[0].depositId === 'd4'
+      && aWithResult[0].result.btcuReward === '7' && aWithResult[0].phase === 'completed'
+      && aDeps.some(d => !d.depositId && !d.result && d.playerUid === '900001'),
+    JSON.stringify(aDeps));
 }
 
 // ============================================================

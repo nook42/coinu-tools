@@ -184,6 +184,14 @@ const INVALIDATED_NO_GAME_KEY = 'invalidatedNoGame';
 // 説明できないので入れない（余裕を見て8日）。
 const AVAILABILITY_SEED_CLAMP_REACH_MS = 8 * 24 * 60 * 60 * 1000;
 
+// 便 KEEPRETURN（2026-11-29）: 参加予定・復帰予定の時刻が「もう来た」か。チャット中にオンラインになった人の値を
+// 消すのは、これが真のとき（時刻が DO の今以下・数でない）だけにする。まだ来ていない値は接続しても残し、
+// 本人のカードに出し続ける（再入室で「未設定」に戻ると、設定できたかが分からないため）。表示だけの値で、
+// 採点・受理・提出物には関わらない。
+export function isAvailabilityReached(value, now) {
+  return !(typeof value === 'number' && Number.isFinite(value) && value > now);
+}
+
 // A3-12 / A3-8（2026-08-24）: ChatGameDO の永続観測。
 // 履歴配列は持たず、飽和カウンタ＋最終状態／最終失敗だけを保存するため際限なく育たない。
 // `state.waitUntil()` へ渡す直列キューで本来の応答を待たせず、観測ストレージが失敗しても
@@ -1145,26 +1153,14 @@ export class ChatGameDO {
         await this.storage.put('gameSkipped', { reason: 'solo_player' });
       }
 
-      // チャット開始時点で既にオンラインのメンバーは「復帰予定」へ切替＆予定時刻クリア
+      // チャット開始時点で既にオンラインのメンバーは「復帰予定」へ切替＆時刻の過ぎた予定時刻だけクリア
       // （接続継続中のメンバーは再接続イベントが発火しないため、ここで処理する）
+      // 便 KEEPRETURN: まだ来ていない予定時刻は消さない（noteOnlineDuringChat）。
       const connectedNow = this.getConnectedUids();
       if (connectedNow.length > 0) {
-        const everOnline = uidMap(await this.storage.get('everOnline'));     // P-2026-0823
-        const availability = uidMap(await this.storage.get('availability')); // P-2026-0823
-        const clearedUids = [];
-        for (const cu of connectedNow) {
-          everOnline[cu] = true;
-          if (availability[cu] != null) {
-            delete availability[cu];
-            clearedUids.push(cu);
-          }
-        }
-        await this.storage.put('everOnline', everOnline);
-        if (clearedUids.length > 0) {
-          await this.storage.put('availability', availability);
-          for (const cu of clearedUids) {
-            this.broadcast({ type: 'availability_update', uid: cu, availableAt: null });
-          }
+        const clearedUids = await this.noteOnlineDuringChat(connectedNow);
+        for (const cu of clearedUids) {
+          this.broadcast({ type: 'availability_update', uid: cu, availableAt: null });
         }
       }
     }
@@ -1700,6 +1696,9 @@ export class ChatGameDO {
         ws.close(1000, 'Timeline no-game invalidated');
       } catch { /* already closed */ }
     }
+    // 便 LIKEVIEW（反証 v2 LV-R2 S4-1）: 公開の live のファイルに開始待機・チャット中の予定時刻を残さない
+    // （phase は completed なので availability・everOnlineUids は空で書かれる・失敗は握る）。
+    await this.publishLiveSnapshot(true);
     if (typeof this.storage.deleteAlarm === 'function') await this.storage.deleteAlarm();
 
     return createCORSResponse({
@@ -1926,29 +1925,18 @@ export class ChatGameDO {
 
     // 接続通知をブロードキャスト
     {
-      // チャット期間中にオンラインになった場合のみ「復帰予定」へ切替＆予定時刻クリア。
+      // チャット期間中にオンラインになった場合のみ「復帰予定」へ切替＆時刻の過ぎた予定時刻だけクリア。
       // 準備期間は「参加予定」のまま（記録もクリアもしない）。
+      // 便 KEEPRETURN: まだ来ていない参加/復帰予定時刻は、オンラインになっても消さない（noteOnlineDuringChat）。
       const phase = await this.storage.get('phase');
       if (phase === 'chatting') {
-        const everOnline = uidMap(await this.storage.get('everOnline')); // P-2026-0823
-        if (!everOnline[uid]) {
-          everOnline[uid] = true;
-          await this.storage.put('everOnline', everOnline);
-        }
-
-        // オンラインになるたびに登録済みの参加/復帰予定時刻をクリア
-        const availability = uidMap(await this.storage.get('availability')); // P-2026-0823
-        const hadAvailability = availability[uid] != null;
-        if (hadAvailability) {
-          delete availability[uid];
-          await this.storage.put('availability', availability);
-        }
+        const clearedUids = await this.noteOnlineDuringChat([uid]);
 
         this.broadcast({ type: 'member_connected', uid, everOnline: true }, uid);
 
         // クリアした予定時刻を全員（送信者含む）へ反映
-        if (hadAvailability) {
-          this.broadcast({ type: 'availability_update', uid, availableAt: null });
+        for (const cu of clearedUids) {
+          this.broadcast({ type: 'availability_update', uid: cu, availableAt: null });
         }
       } else {
         this.broadcast({ type: 'member_connected', uid }, uid);
@@ -2771,6 +2759,33 @@ export class ChatGameDO {
       .map(([, { _receivedSeq, ...receipt }]) => receipt);
   }
 
+  // 便 KEEPRETURN（2026-11-29）: チャット中にオンラインになった uid を everOnline に記録し、
+  // 予定時刻は時刻が過ぎた値（isAvailabilityReached）だけ消す。消した uid の一覧を返す（配信は呼び手）。
+  // 読みから書きまでの間は storage の読み書きだけを await する（WS の set_availability を古い写しで潰さない）。
+  // 書くのは変わった鍵だけで、1回の put にまとめる。
+  async noteOnlineDuringChat(uids) {
+    const everOnline = uidMap(await this.storage.get('everOnline'));     // P-2026-0823
+    const availability = uidMap(await this.storage.get('availability')); // P-2026-0823
+    const now = Date.now();
+    let everOnlineChanged = false;
+    const clearedUids = [];
+    for (const u of uids) {
+      if (!everOnline[u]) {
+        everOnline[u] = true;
+        everOnlineChanged = true;
+      }
+      if (availability[u] != null && isAvailabilityReached(availability[u], now)) {
+        delete availability[u];
+        clearedUids.push(u);
+      }
+    }
+    const writes = {};
+    if (everOnlineChanged) writes.everOnline = everOnline;
+    if (clearedUids.length > 0) writes.availability = availability;
+    if (Object.keys(writes).length > 0) await this.storage.put(writes);
+    return clearedUids;
+  }
+
   // 参加可能時刻（在席予定/復帰予定）設定
   // 開始待機〜チャット期間のみ。各自が「次にオンラインになる予定の時刻」をエポックms(UTC絶対時刻)で登録。
   // null/未指定でクリア。オンライン中に「オンライン」と表示するかは閲覧側(フロント)で判定する。
@@ -2818,6 +2833,8 @@ export class ChatGameDO {
     });
 
     console.log(`Availability set by ${uid}: ${availableAt}`);
+    // 便 LIKEVIEW の続き: 観戦の画面は live のスナップショットから予定時刻を読むので、更新を予約する（30秒の debounce・失敗は握る）
+    await this.publishLiveSnapshot();
   }
 
   // 便 PLAYAT（2026-11-25）: 先に設定した参加予定時刻の受け取り口（GameMasterDO から・API_SECRET 必須）。
@@ -2852,8 +2869,8 @@ export class ChatGameDO {
     const members = await this.storage.get('members');
     const availability = uidMap(await this.storage.get('availability')); // P-2026-0823
     const availabilitySeedClosed = uidMap(await this.storage.get('availabilitySeedClosed'));
-    // チャット中に一度オンラインになった人は「復帰予定」の扱いで、接続の時に予定時刻を消している。
-    // 開始前に入れた値を、その後から戻さない。
+    // チャット中に一度オンラインになった人は「復帰予定」の扱い。開始前に入れた値を、その後から入れない
+    // （便 KEEPRETURN の後も同じ。接続の時に消すのは時刻の過ぎた値だけになったが、入れる口の判定は変えない）。
     const everOnline = phase === 'chatting' ? uidMap(await this.storage.get('everOnline')) : null;
     const phaseEndTime = await this.storage.get('phaseEndTime');
     const periodDurations = await this.storage.get('periodDurations');
@@ -2912,8 +2929,9 @@ export class ChatGameDO {
     for (const [uid, availableAt] of applied) {
       this.broadcast({ type: 'availability_update', uid, availableAt });
     }
-    // 値は本人とグループのメンバーにだけ見せるものなので、ログには件数だけを出す。
+    // ログには件数だけを出す（値はチャット中の組の live のスナップショットで観戦にも見せるが、ログに個人の予定を残さない）。
     console.log(`Availability seeded: applied=${applied.length}`);
+    await this.publishLiveSnapshot(); // 便 LIKEVIEW の続き: 観戦の画面へ（30秒の debounce・失敗は握る）
     return createCORSResponse({ success: true, applied: applied.length });
   }
 
@@ -2963,13 +2981,18 @@ export class ChatGameDO {
     if (Math.abs(Date.now() - reaction.timestamp) > REACTION_TIME_SLACK_MS) return;
     const members = await this.storage.get('members') || [];
     if (!members.some((m) => m?.uid === uid)) return;
+    let merged = false;
     await this.serializeActionByActor(uid, 'reaction', async () => {
       const key = `reactions:${uid}`;
       const table = await this.storage.get(key) || {};
       if (!mergeReactionInto(table, reaction)) return;
       await this.storage.put(key, table);
+      merged = true;
       this.broadcast({ type: 'reaction', reaction: pickReaction(reaction) });
     });
+    // 便 LIKEVIEW（2026-11-29）: 観戦の画面は live のスナップショットからいいねを読むので、発言と同じく更新を予約する
+    // （30秒の debounce・失敗は握る）。
+    if (merged) await this.publishLiveSnapshot();
   }
 
   // 便 LIKE: 名簿のメンバーの保存済みのいいねを一覧にする（init_response 用）。表示だけなので、読めなくても
@@ -4179,6 +4202,25 @@ export class ChatGameDO {
       // 在席状態（away のメンバー）: 観戦画面でも「オフライン」を正しく出すため同梱
       const presenceMap = await this.storage.get('presence') || {};
       const awayUids = Object.keys(presenceMap).filter(u => presenceMap[u]?.state === 'away');
+      // 便 LIKEVIEW（2026-11-29・ユーザーの指示「観戦モードではいいねが表示されないんですね。されるようにできますか？」）:
+      // 観戦の画面のいいね（表示だけ）。保存は（人, 発言, 種類）ごとの最新だけなので、押している（on）ものだけを載せる
+      // （外したものは画面に出ないので運ばない）。1人300組まで（MAX_REACTIONS_PER_UID）。署名つきのまま載せ、観戦の画面が
+      // 名簿の鍵で確かめる。読めなければ空の一覧（collectReactions）。
+      const reactions = (await this.collectReactions(memberList)).filter((r) => r.on === true);
+      // 便 LIKEVIEW の続き（2026-11-29・ユーザーの指示「観戦モードでも、「参加予定時刻」「復帰予定時刻」が見れるようにしたいです！」・
+      // 公開の範囲はユーザーの答え「公開してよい」）: 参加予定・復帰予定の時刻（uid → エポック ms）と、呼び分けに使う
+      // 一度でもオンラインになった uid の一覧を、開始待機とチャット中だけ載せる（init_response と同じ名前・表示だけ）。
+      // 名簿のメンバーの、数の値だけ（名簿の外の uid・壊れた値は載せない）。
+      const memberUids = new Set((memberList || []).map((m) => m?.uid).filter((u) => typeof u === 'string' && u));
+      const showAvailability = phase === 'waiting' || phase === 'chatting';
+      const storedAvailability = showAvailability ? uidMap(await this.storage.get('availability')) : {};
+      const availability = Object.create(null); // uid を添字にするので素の {} を使わない（P-2026-0823）
+      for (const [u, v] of Object.entries(storedAvailability)) {
+        if (memberUids.has(u) && typeof v === 'number' && Number.isFinite(v)) availability[u] = v;
+      }
+      const everOnlineUids = showAvailability
+        ? Object.keys(uidMap(await this.storage.get('everOnline'))).filter((u) => memberUids.has(u))
+        : [];
 
       const snapshot = {
         blockNum: meta.blockNum,
@@ -4206,6 +4248,9 @@ export class ChatGameDO {
         submittedUids: submittedUids || [],
         actions,
         receipts: receipts || [],
+        reactions,
+        availability,
+        everOnlineUids,
         updatedAt: now,
       };
       await this.env.R2_BUCKET.put(

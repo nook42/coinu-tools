@@ -45,7 +45,7 @@ npm install
 node src/index.js        # 対話式: 言語(en/ja/zh) → RPC選択 → ブロック番号 → 検証 → まとめ
 ```
 
-- ノード選択は publicnode・Alchemy・Infura・その他カスタム RPC の4択。Alchemy / Infura は API キーを伏せて入力し、URLを組み立てる。カスタム URL は `verifier-config.json` に保存する。publicnode では、確認できる範囲の説明後に「続ける／選び直す」を選ぶ。
+- ノード選択は publicnode・Alchemy・Infura・その他カスタム RPC の4択。Alchemy / Infura は API キーを伏せて入力し、URLを組み立てる。接続に成功した Alchemy / Infura の URL（キーつき）とカスタム URL は `verifier-config.json` に保存し（ファイルは 0600）、次回は「保存したノードを使う」が最初の選択肢になる（保存が複数なら次の選択肢で選ぶ・表示は鍵の末尾4字だけ）。保存を消すときは `verifier-config.json` を消す。publicnode では、確認できる範囲の説明後に「続ける／選び直す」を選ぶ。
   **全部の検証には、過去の状態を読めるアーカイブ対応 RPC が必要**。接続直後、ノードごとに1万ブロック前の `eth_call`（mainnet は `WETH.totalSupply()`）を1回だけ試す。若いローカルチェーンや一時障害は「判定不能」とする。試験結果にかかわらず、必要な個々の読み取りを実際に試す。
   契約の配備高を過去のコードから探せない場合、管理者の交代の全履歴と現在状態への履歴再現は未検証になる。root・proofはアンロック時刻付近から走査し、早期提出・イベント欠落・calldataの不正を引き続き検査する。genesisからの全履歴走査で代用しない。時刻に対応する高さはheadから倍々に遡って探し、code 4444で古いブロックを拒否された場合は、そのヘッダを要する検査だけ未検証にする。Evidenceの累積値は、安全ブロックの提出数を読んだ直後に同じ高さで確保し、提出ログの走査後に照合する。
   Stage C の EthLock `getLock` は `game_selection.json` の `targetBlockNum`（K11）を読む。K11 を latest で代用しない。その読み取りが型付き `ArchiveUnavailableError` を返した場合だけ未検証にし、応募の申告明細が揃えばそれを仮定した計算・比較を続ける。依存する検査は合格にせず、検証材料の params は保存したまま、別欄の `comparisonStatus` に比較結果を記録する。明細が無ければ採点を省き、公開 summary と Merkle・チェーン上の請求データ・時系列の照合を続ける。安全ブロック（head−64）の Evidence は通常どおり読み、読める検査は従来どおり実行する。

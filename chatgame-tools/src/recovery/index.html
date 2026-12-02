@@ -216,6 +216,8 @@
   .readBadge { color: #7fbf7f; margin-right: 4px; }
   .unreadBadge { color: #cc8; margin-right: 4px; }
   .voidBadge { color: #999; margin-right: 4px; }
+  /* 便 VOIDGREY: void の行の吹き出し（発言・投票・密告）は自分・他人とも灰色（行の opacity 0.5 と重ねて灰色の半透明・本体 Game.module.css .chatBubbleVoid と同じ色） */
+  .chatBubbleVoid { background: #bdbdbd; filter: grayscale(1); }
   .chatBubbleSender { font-size: 11px; color: #999; margin-bottom: 2px; padding-left: 4px; }
   .chatBubbleText { line-height: 1.4; white-space: pre-wrap; }
   .chatBubbleTime { font-size: 10px; color: #999; margin-top: 2px; text-align: right; padding-right: 4px; }

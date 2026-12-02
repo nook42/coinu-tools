@@ -69,6 +69,52 @@ export class ArchiveUnavailableError extends Error {
   }
 }
 
+// 便 RPCHINT（2026-12-01）: 選んだノードが過去ログ（eth_getLogs）を断り、公開の控えも全部読めずに
+// 検証が止まったことを示す印。表示文では判定しない。RPC の応答（JSON）からは作れない Symbol の欄に
+// 置き、chain.js の getLogs の包みだけが付ける。運営の結果の不一致ではないので FAIL に数えない。
+export const LOGS_UNAVAILABLE = 'logs_unavailable';
+const LOGS_UNAVAILABLE_MARK = Symbol('coinu.logsUnavailable');
+
+export function markLogsUnavailable(error, node) {
+  // 同じエラーが包みを2回通っても、最初の印を保つ（configurable:false の再定義で TypeError にしない）。
+  if (error && typeof error === 'object' && !Object.prototype.hasOwnProperty.call(error, LOGS_UNAVAILABLE_MARK)) {
+    Object.defineProperty(error, LOGS_UNAVAILABLE_MARK, {
+      value: Object.freeze({ node: String(node ?? '') }), enumerable: false, configurable: false,
+    });
+  }
+  return error;
+}
+
+// 便 RPCHINT（2026-12-01 実測）: Alchemy の無料プランは eth_getLogs の範囲を固定の幅（10ブロック）に限り、
+// HTTP 400 の {"code":-32600,"message":"Under the Free tier plan, you can make eth_getLogs requests with up to a 10 block range. ..."}
+// で断る。幅はプランで決まり、運営の公開データでは動かない。応答の構造（code と本文の先頭）だけで見る。
+// 件数・応答の大きさの上限（運営がイベントを増やして起こせる）はここに入れない。
+export function isFixedWidthLogPlanLimit(error) {
+  const seen = new Set();
+  for (let e = error; e && typeof e === 'object' && !seen.has(e); e = e.cause) {
+    seen.add(e);
+    if (e.name !== 'HttpRequestError' || ![200, 400].includes(e.status) || typeof e.details !== 'string') continue;
+    let response;
+    try { response = JSON.parse(e.details); } catch { continue; }
+    if (response?.jsonrpc === '2.0' && response.error) response = response.error;
+    if (response?.code === -32600 && typeof response.message === 'string'
+        && /^Under the Free tier plan, you can make eth_getLogs requests with up to a \d+ block range\b/.test(response.message.trim())) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// cause の鎖をたどって印を探す。印が無ければ null（従来どおり予期しないエラーとして扱う）。
+export function logsUnavailableFailure(error) {
+  const seen = new Set();
+  for (let e = error; e && typeof e === 'object' && !seen.has(e); e = e.cause) {
+    seen.add(e);
+    if (Object.prototype.hasOwnProperty.call(e, LOGS_UNAVAILABLE_MARK)) return e[LOGS_UNAVAILABLE_MARK];
+  }
+  return null;
+}
+
 // これらの計算/比較は実行するが、K11のロック適格性を確かめない限り合格とは呼ばない。
 export const LOCK_DEPENDENT_CHECKS = new Set([
   'check.stageC.depositTableShape', 'check.stageC.scoring', 'check.stageC.autoDistribute',
