@@ -24,6 +24,8 @@
 > **S3R6 便 SYNC6（2026-10-16）:** G1 の calculator COPY sha256 を実測へ合わせ、SUBMITVIEW・SUBMITVIEW2・SUBMITVIEW3・SV4 の提出窓を正典と試験束で再レビューして張り直した。試験束の本体は据え置いた。
 > **UI_IMPROVEMENTS_S3（2026-11-15・版 2〜版 6 の提出画面の直し）:** 提出窓 `SubmissionPhase.js` は、窓より前の行が増えて `589-1326` から `731-1468` へ移った（+142 行）。同じ長さ738行で sha256 は `cee4b6c9…` のまま＝窓の中身は byte 不変。`players.mjs` の試験束の本体は変えていない。行番号だけを数え直した。
 
+> **2026-12-03（便 CBWSIG）:** 提出窓 `SubmissionPhase.js` を `742-1485` から `745-1490`（746行）へ取り直し、sha256 は `2a2836ce…`。窓の前に +3 行、窓の中の差は handleSubmit の外側の署名でウォレットの答えが `0x` と hex 130 桁でなければ印つきの例外にする1か所（+2 行）だけで、65 バイトの答えは素通し＝束の組立とバイト列は不変。写し先 `players.mjs` は不変。
+>
 > **2026-11-19（ユーザーの指示・0ae797985・反証 D-1/D-2/D-4）:** 提出窓 `SubmissionPhase.js` を `731-1468` から `742-1485`（744行）へ取り直し、sha256 は `8d3bdc1d…`。窓の前に state 2つ・準備中の印の try/finally・再提出の確認の文の差し替えが入って +11 行。窓の中の差は handleSubmit の `prepareOnly`（オンチェーンの準備の押下では署名・保存だけで WS へ送らず、`isSubmitting` を立てない）と、送る直前の `setServerSendTried(true)`（2か所）だけ（旧窓との diff で +6 行・1行の置き換え）。提出物の組立・バイト列は変わらず、`players.mjs` は送信も画面の state も写さないので試験束の本体は不変。
 >
 > **S3R5 便 DISP5（2026-10-14）:** 提出窓 `SubmissionPhase.js:504-1264` の中は自己検証の失敗の文言（i18n の既定文）だけが変わったので、試験束の本体は変えずに sha256 だけを張り直した。
@@ -147,7 +149,7 @@ MIRROR 行は **正典ソースの該当行範囲**（1-indexed、`\n` 結合・
 | `src/stages/results.js reconstructCanonicalRosterPayloads index order` | `workers/game_workers/game-master-DO.js:7511-7514`（`rebuildAndPublishRosterManifest` の index 用 groupId sort と indexText） | `9e4206afcf1aa3579903b523eb55dde7ef7c5c4be9641a9f8a2224dbe3329c84` | MIRROR |
 | `src/stages/results.js reconstructCanonicalRosterPayloads manifest order` | `workers/game_workers/game-master-DO.js:7547-7548`（同関数の groups.sort と manifestText） | `6a41a1467ea787aa4dc9942ee15a46be57f83fa5e76eba6f09abca3c37a61f56` | MIRROR |
 | `src/stages/grouping.js getGroupSizeDistribution` | `workers/game_workers/game-master-DO.js:18701-18707` | `bb24b57c75500851c6d8751c2bb8b649a6f256e1cc1a3d92913c1f78aa39a8be` | MIRROR |
-| `test/players.mjs buildSubmissionPayload` | `src/components/game/SubmissionPhase.js:742-1485`（`cappedMessages`、action snapshot正規化、receipt選別・自己集約、compact sanitize再署名まで。欄は任意で、この試験束は欄を組まない。D1b の提出窓判定は C） | `8d3bdc1d69f10f9548716084bf6262102d0b59182150c590081935e85ad8496b` | MIRROR |
+| `test/players.mjs buildSubmissionPayload` | `src/components/game/SubmissionPhase.js:745-1490`（`cappedMessages`、action snapshot正規化、receipt選別・自己集約、compact sanitize再署名まで。欄は任意で、この試験束は欄を組まない。D1b の提出窓判定は C） | `2a2836ce4f15a323edb597955bce3614ae0d2d260ea0cbadf0961fd8a342c9ff` | MIRROR |
 | `vendor/workers/game_workers/lib/load-test-context.js` | `workers/game_workers/lib/load-test-context.js` | `dfb455ef5f2b282925fa831cb1bbc9da0f0fac6d071ec3ef962fce5152e7b78b` | COPY |
 | `src/stages/results.js mirrorRewardSplit` | `src/stages/results.js`（ミラー本体＝`function mirrorRewardSplit(...)` のシグネチャ行から列0の `}` まで。F-7(b)-3 の**逆方向**の固定） | `489f45c5a68da54066417e181325dc4c42aa49329618301ae24c4d955f359cb9` | MIRROR-BODY |
 | `src/stages/results.js autoRosterTextFromSelection` | `src/stages/results.js`（ミラー本体） | `4aee3a139fd6ce49bcf46ff993113315e7498e3af621de873bebc5be265a4862` | MIRROR-BODY |

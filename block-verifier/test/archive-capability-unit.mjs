@@ -22,7 +22,7 @@ let { createReport, verificationCoverage } = reports;
 let { categorize, emitNonInteractiveOutcome, makeUi } = index;
 let createChain = originalChain;
 if (mutation === 'S1') ({ createReport } = await load('../src/report.js', (s) => s.replace('    const error = facts.get', "    if (/header not found/.test(params.error || '')) status = 'skip';\n    const error = facts.get")));
-if (mutation === 'S2') ({ categorize } = await load('../src/index.js', (s) => s.replace("  if (outcome.report.list().some((e) => e.reason === 'archive_unavailable')) return 'partial';", '')));
+if (mutation === 'S2') ({ categorize } = await load('../src/index.js', (s) => s.replace("  if (outcome.report.list().some((e) => e.reason === 'archive_unavailable' || e.reason === 'rpc_unavailable')) return 'partial';", '')));
 if (mutation === 'S3') ({ createChain } = await load('../src/chain.js', (s) => s.replace('      try { return await original(request); }', "      if (historical && archiveCapability.status === 'unavailable') throw new ArchiveUnavailableError();\n      try { return await original(request); }")));
 if (mutation === 'F1') ({ historicalStateFailure } = await load('../src/archive.js', (s) => s.replace('  const seen = new Set();', "  if (error?.code === -32602) return ARCHIVE_UNAVAILABLE;\n  const seen = new Set();")));
 if (mutation === 'F2') ({ verificationCoverage } = await load('../src/report.js', (s) => s.replace("&& e.id !== 'check.system.productionParams'", "&& false")));

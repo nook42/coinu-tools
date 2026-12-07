@@ -289,9 +289,12 @@ eq(createHash('sha256').update(entryCatalog.join('\n')).digest('hex'),
 const allCatalog = readFileSync(new URL('../src/i18n.js', import.meta.url), 'utf8').match(/^  ["'].*$/gm);
 // 2026-12-01 便 RPCHINT: reason.nodeLimit・summary.logsUnavailableStop・main.publicnodeEvidenceStop の3鍵×3言語で 1425 → 1434。
 // 2026-12-01 便 RPCSAVE: main.rpcSavedOption・sectionSavedRpc・rpcSavedPrompt・rpcSavedKey・rpcSavedCustom・rpcKeySaved の6鍵×3言語を足し、使わなくなった main.rpcCustomPrompt×3言語を除いて 1434 → 1449。
-eq(allCatalog.length, 1449, 'REUSE R5: Stage3RUN-FIX3更新後とまとめの⓪の12文・FIX1の21文・enのrandomness・FIX2の3文とzhの公示中見出しを含む全言語の鍵数');
+// 2026-12-07 便 RPCDEL: main.rpcSavedRemoveHint・rpcSavedInputInvalid・rpcSavedRemoved・rpcSavedAllRemoved の4鍵×3言語を各言語の末尾に足して 1449 → 1461。
+// 2026-12-07 便 VERIFWAIT: main.waitSystemAudit・main.waitMinute の2鍵×3言語を足して 1461 → 1467（待ちの依頼の行・表示だけ）。
+// 2026-12-07 便 RPCRETRY（merge）: rpc.retrying・reason.rpcRetryExhausted・reason.rpcOutage・summary.rpcOutageStop・verdict.rpcOutage の5鍵×3言語を足して 1467 → 1482。
+eq(allCatalog.length, 1482, 'REUSE R5: Stage3RUN-FIX3更新後とまとめの⓪の12文・FIX1の21文・enのrandomness・FIX2の3文とzhの公示中見出しを含む全言語の鍵数');
 eq(createHash('sha256').update(allCatalog.join('\n')).digest('hex'),
-  '0d2f64fc939709a8aac86619f46ef7f8fa26697adda9c496b29333d3f67bbdc1', 'REUSE R5: Stage3RUN-FIX3の保存文・一致時の結論と、メニュー1・2の項目名（2026-11-20 ユーザーの文）とまとめの⓪の12文・FIX1の21文・enのrandomness・FIX2の3文（分配データまたは採用表の照合が不合格の言い回し）とzhの公示中見出しを反映した全文');
+  'adc40125a5c1181c75daf3335d02075c947d5ec47df015a9be855afe796a9c76', 'REUSE R5: Stage3RUN-FIX3の保存文・一致時の結論と、メニュー1・2の項目名（2026-11-20 ユーザーの文）とまとめの⓪の12文・FIX1の21文・enのrandomness・FIX2の3文（分配データまたは採用表の照合が不合格の言い回し）とzhの公示中見出しを反映した全文');
 ok(!/\b(?:runGrouping|runResults)\s*\(/.test(currentSource), 'FLOW2 I2: グループ分けとStage Cは呼ばない');
 
 // Stage A/Bの結果だけ代役。再利用・入力再確認・配線・findEntry・表示は実関数を通す。

@@ -7,6 +7,7 @@ import { tzOffsetLabel } from './json-utils.js';
 import { CHECK_INVENTORY } from './check-inventory.js';
 import { VERIFICATION_AREAS } from './verification-areas.js';
 import { conciseRpcText, ArchiveUnavailableError, LOCK_DEPENDENT_CHECKS, LOGS_UNAVAILABLE, logsUnavailableFailure } from './archive.js';
+import { isRpcRetryExhausted } from './rpc-retry.js';
 
 // 出力用の投影のみ。report に蓄積した検証データは書き換えない。
 export function displayParams(params, translate) {
@@ -42,6 +43,25 @@ export function logsUnavailableStop(report) {
   return entry?.status === 'skip' && entry.reason === LOGS_UNAVAILABLE ? entry : null;
 }
 
+// 便 RPCRETRY: RPC の再試行の上限を超えて読めなかった検査（reason='rpc_unavailable'）の最初の1件。
+// データの不一致ではなく RPC の失敗なので、FAIL に数えず未検証（partial）として示す。
+export const RPC_UNAVAILABLE = 'rpc_unavailable';
+export function rpcUnavailableStop(report) {
+  const list = report.list?.() ?? [];
+  return list.find((entry) => entry.reason === RPC_UNAVAILABLE) ?? null;
+}
+
+// 検査の失敗の原因そのもの（params の一番上の error）が、再試行の上限を超えた RPC の失敗か。
+// 🔴 2026-12-07 版 28 の見直し（独立レビューの S2）: 入れ子の詳細・警告・一覧の中の読み取りの失敗では下げない。
+// 1つの検査にデータから確定した不一致と無関係な読み取りの失敗が同居するとき、FAIL を
+// 「RPC の失敗」の SKIP（partial）へ下げると本物の不一致が隠れるため（安全側＝FAIL のまま）。
+function errorIsRpcExhaustion(params) {
+  const value = params && typeof params === 'object' ? params.error : undefined;
+  if (typeof value === 'string') return value.length < 100000 && isRpcRetryExhausted(value);
+  if (value instanceof Error) return isRpcRetryExhausted(value);
+  return false;
+}
+
 // 段全体の成否を、検査対象ごとの確認範囲と混同しない。本番パラメータ不一致も別掲する。
 export function verificationCoverage(report) {
   const checks = report.list();
@@ -51,22 +71,23 @@ export function verificationCoverage(report) {
     && e.id.startsWith('check.system.') && e.id !== 'check.system.productionParams');
   const nonGame = !timelineNoGame && (noGame || report.getFact?.('stageC.autoDistributed') === true);
   // 便 RPCHINT: ノードが過去ログを断って止まったときは、到達しなかった理由をノードの制限と示す。
-  const stoppedReason = logsUnavailableStop(report) ? 'nodeLimit' : 'stopped';
+  const stoppedReason = logsUnavailableStop(report) ? 'nodeLimit' : rpcUnavailableStop(report) ? 'rpcOutage' : 'stopped';
   const coverage = VERIFICATION_AREAS.map(({ area, matches, required, complete, notApplicable: areaNotApplicable }) => {
     const entries = checks.filter((e) => matches.test(e.id));
     const failed = globalFailure || entries.some((e) => e.status === 'fail');
     const archive = entries.some((e) => e.reason === 'archive_unavailable');
+    const rpcOutage = entries.some((e) => e.reason === RPC_UNAVAILABLE);
     // 自動配布・応募0件ではEvidenceの期間検査を実施しない。履歴の到達条件は残す。
     const prerequisites = required.filter((id) =>
       !(area === 'timeline' && nonGame && id === 'check.stageC.timelineWindows'));
     if (area === 'scoring') prerequisites.push(noGame || timelineNoGame
       ? `check.stageC.${timelineNoGame ? 'timelineNoGameSummary' : 'noGameSummary'}`
       : 'check.stageC.depositVerification');
-    const verified = !failed && !archive
+    const verified = !failed && !archive && !rpcOutage
       && (!complete || complete(report))
       && prerequisites.every((id) => report.get(id)?.status === 'pass');
     // 対象なしは、確定した分岐と実行結果の両方で判断。失敗/読取不能を対象なしに隠さない。
-    const notApplicable = !failed && !archive && (
+    const notApplicable = !failed && !archive && !rpcOutage && (
       (area === 'adminHistory' && report.getFact?.('system.audit')?.adminHistoryChecked === false && entries.length === 0)
       || (area === 'locks' && (noGame || timelineNoGame))
       || (area === 'grouping' && ['NoGame', 'TimelineNoGame', 'Auto'].some((mode) =>
@@ -81,7 +102,7 @@ export function verificationCoverage(report) {
     );
     const warning = area === 'adminHistory' && entries.some((e) => e.status === 'warn');
     return { area, verified, notApplicable, reason: failed ? 'failed' : archive ? 'archiveUnavailable'
-      : warning ? 'rpcRequestFailed' : stoppedReason };
+      : rpcOutage ? 'rpcOutage' : warning ? 'rpcRequestFailed' : stoppedReason };
   });
   return coverage;
 }
@@ -131,6 +152,7 @@ function repeatedRegistrationMessageId(base, entry) {
 // ステージ判定行と最終まとめの双方が必ずこの関数を通す。
 export function messageId(entry) {
   if (entry.status === 'skip' && entry.reason === 'archive_unavailable') return 'reason.archiveUnavailable';
+  if (entry.reason === RPC_UNAVAILABLE) return 'reason.rpcRetryExhausted';
   if (entry.id === 'check.stageB.prevAnchor' && entry.status === 'pass'
       && entry.params?.anchorTarget === 'history') {
     return 'stageB.prevAnchorHistorical';
@@ -181,12 +203,19 @@ export function stageVerdictIssues(report, key, before) {
   };
 }
 
-export function createReport() {
+// rpcDowngrade（便 RPCRETRY・版 28 の Lean 監査 M-1）: false なら RPC の上限超えでも FAIL を SKIP に下げず、理由も付けない。
+// 緊急モード（--emergency-source）は false で作る。緊急の書き出しの関門は SKIP を拒まないので、下げると
+// 配線の検査などを経ずに書き出しが full（exit 0）になる（直す前のとおり FAIL のまま拒ませる）。
+export function createReport({ rpcDowngrade = true } = {}) {
   const order = [];                 // 記録順の id 一覧
   const checks = new Map();         // id -> { status, params }
   const facts = new Map();          // name -> value
 
   function check(id, status, params = {}) {
+    // 便 RPCRETRY: 再試行の上限を超えた RPC の失敗が原因（params.error）の fail は、データの不一致ではないので
+    // skip（未検証）に直し、理由を残す。warn は warn のまま理由だけ付ける。入れ子の失敗では下げない（上の関数）。
+    const rpcExhausted = rpcDowngrade && (status === 'fail' || status === 'warn') && errorIsRpcExhaustion(params);
+    if (rpcExhausted && status === 'fail') status = 'skip';
     const error = facts.get('stageC.lockStateError') || facts.get('stageC.resultStateError');
     const dependent = error instanceof ArchiveUnavailableError && (LOCK_DEPENDENT_CHECKS.has(id)
       || (id === 'check.stageC.depositVerification' && facts.get('stageC.lockStateError')));
@@ -201,7 +230,14 @@ export function createReport() {
             ? { comparisonStatus: status } : { calculationStatus: status }) } : {};
     if (dependent && !inputFailed) status = 'skip';
     if (!checks.has(id)) order.push(id);
-    checks.set(id, { status, params, ...metadata });
+    checks.set(id, { status, params, ...metadata,
+      ...(rpcExhausted && metadata.reason == null ? { reason: RPC_UNAVAILABLE } : {}) });
+  }
+
+  // 便 RPCRETRY: RPC の再試行の上限を超えて検証が止まった記録（check.main.fatal など）。
+  function rpcUnavailable(id, params = {}) {
+    check(id, 'skip', params);
+    Object.assign(checks.get(id), { reason: RPC_UNAVAILABLE });
   }
 
   function unverified(id, error, params = {}, metadata = {}) {
@@ -275,9 +311,15 @@ export function createReport() {
       ui.println(`⚠ ${t('summary.logsUnavailableStop', { node: logsStop.params?.node ?? '-' })}`);
       ui.println('');
     }
+    // 便 RPCRETRY: RPC の失敗（再試行の上限）で読めなかった検査があれば、データの不一致ではないと先頭で示す。
+    const rpcStop = rpcUnavailableStop({ list });
+    if (rpcStop) {
+      ui.println(`⚠ ${t('summary.rpcOutageStop')}`);
+      ui.println('');
+    }
     ui.println(t('main.tzNotice', { tz: tzOffsetLabel() }));
     ui.println('');
-    const stoppedReason = logsStop ? 'nodeLimit' : 'stopped';
+    const stoppedReason = logsStop ? 'nodeLimit' : rpcStop ? 'rpcOutage' : 'stopped';
 
     const summaryUrls = {
       blockUrl: `https://bitcoinu.org/block/?n=${ctx.blockNum}`,
@@ -360,7 +402,7 @@ export function createReport() {
 
     // --- FAIL と通知すべき WARN だけを詳細表示（検査レコード・件数はそのまま） ---
     const fails = list().filter((e) => e.status === 'fail');
-    const warns = list().filter((e) => e.status === 'warn' && e.reason !== 'archive_unavailable');
+    const warns = list().filter((e) => e.status === 'warn' && e.reason !== 'archive_unavailable' && e.reason !== RPC_UNAVAILABLE);
     // 語ごとの確認範囲・未検証理由・食い違いを300字の切り詰めで消さない。
     const proofWordDetailLimit = (e) => e.id === 'check.stageC.zkPublicValues'
       && Array.isArray(e.params?.verifiedWords) ? Infinity : 300;
@@ -585,5 +627,5 @@ export function createReport() {
     ui.println(sep);
   }
 
-  return { check, unverified, nodeLimited, fact, get, getFact, list, hasFail, renderSummary };
+  return { check, unverified, nodeLimited, rpcUnavailable, fact, get, getFact, list, hasFail, renderSummary };
 }

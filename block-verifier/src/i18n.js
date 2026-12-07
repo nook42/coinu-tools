@@ -90,6 +90,8 @@ const en = {
   'main.rpcChainMismatch': 'This RPC serves chain ID {actual}, but {expected} was expected. Please choose another endpoint.',
   'main.rpcConnectFailed': 'Could not connect to the RPC: {error}',
   'main.tzNotice': '(Times are displayed using this machine’s default timezone, {tz})',
+  'main.waitSystemAudit': 'Reading the contract wiring and admin-change history from the chain. This can take a few minutes — please keep waiting; the tool has not stopped.',
+  'main.waitMinute': 'This step can take about a minute. The tool has not stopped — please keep waiting.',
   'main.logsFallback': 'The selected RPC refuses historical log queries (eth_getLogs), so only logs are fetched via the public RPC {url}. State reads still use your selected RPC. Log rows used as candidates are checked against the state getter; coverage checks detect missing log counts, indices, and the final row hash.',
   'main.logsUnavailable': 'Historical logs (eth_getLogs) could not be fetched from the selected RPC or any public fallback. Choose an RPC that can read historical records over wide ranges (for example, Tenderly\'s public RPC, which needs no key, or a paid Alchemy plan) and run again.',
   // K-S5-002: EthLock deposit ledger
@@ -516,6 +518,16 @@ const en = {
   'check.stageC.timelineNoGameSummary': 'Dedicated timeline-unverified noGame schema matches the committed selection ({players} players; cause: {cause})',
   'check.stageC.timelineNoGameEvidenceEmpty': 'Evidence is still empty at the current safe chain state (result count: {resultCount})',
   'check.stageC.timelineNoGameChatNotStarted': 'No public chat-start artifact exists for timeline no-game (groups: {groups}, inspected keys: {inspected}, evidence: {evidence}, error: {error})',
+  'main.rpcSavedRemoveHint': '(To delete a saved node, add a minus sign to its number and join it with the one you want to use by a comma, for example -1,2.)',
+  'main.rpcSavedInputInvalid': 'That input is not valid. Nothing was deleted.',
+  'main.rpcSavedRemoved': 'Deleted {count} saved node(s).',
+  'main.rpcSavedAllRemoved': 'No saved nodes remain.',
+  // 便 RPCRETRY（2026-12-07）: RPC の一時的な失敗の再試行と、上限を超えたときの表示
+  'rpc.retrying': 'The RPC is busy. Retrying in {seconds}s ({attempt}/{max}).',
+  'reason.rpcRetryExhausted': 'The RPC did not respond even after retries. This is an RPC failure, not a data mismatch. Wait a while or choose another RPC, then run again.',
+  'reason.rpcOutage': 'stopped because the RPC kept failing — waiting a while or switching the RPC should let this part be verified',
+  'summary.rpcOutageStop': 'Verification could not finish because the RPC kept failing even after retries. This is an RPC failure, not a data mismatch. Wait a while or choose another RPC, then run again.',
+  'verdict.rpcOutage': 'Could not finish because the RPC kept failing — this is not a data mismatch. Wait a while or choose another RPC, then run again',
 };
 
 const ja = {
@@ -602,6 +614,8 @@ const ja = {
   'main.rpcChainMismatch': 'このRPCのチェーンIDは {actual} で、期待値 {expected} と一致しません。別のRPCを選んでください。',
   'main.rpcConnectFailed': 'RPCに接続できませんでした: {error}',
   'main.tzNotice': '（タイムゾーンはマシンデフォルトの {tz} を用いて表示します）',
+  'main.waitSystemAudit': '契約の配線と管理者の変更履歴をチェーンから読んでいます。数分かかることがあります。止まっていませんので、そのままお待ちください。',
+  'main.waitMinute': 'この処理には1分ほどかかることがあります。止まっていませんので、そのままお待ちください。',
   'main.logsFallback': '選択したRPCが過去ログ取得（eth_getLogs）を拒否したため、ログの取得に限り公開RPC {url} を使用します。状態の読取は引き続き選択したRPCを使用します。候補として使うログ行は状態 getter と突き合わせ、ログの件数・添字・最終行 hash の欠落は網羅検査で検出します。',
   'main.logsUnavailable': '選択したRPCと公開フォールバックRPCのいずれからも過去ログ（eth_getLogs）を取得できませんでした。過去の記録を広い範囲で読める RPC（例: 鍵の要らない Tenderly の公開 RPC、または有料プランの Alchemy など）を選び直して再実行してください。',
   // K-S5-002: EthLock デポジット台帳
@@ -1023,6 +1037,16 @@ const ja = {
   'check.stageC.timelineNoGameSummary': 'timeline照合不能の専用noGame schemaが固定済み選出と一致（{players}名、原因: {cause}）',
   'check.stageC.timelineNoGameEvidenceEmpty': '現在の安全なチェーン状態でもEvidenceが0件である（件数: {resultCount}）',
   'check.stageC.timelineNoGameChatNotStarted': 'timeline no-gameにチャット開始を示す公開物が無い（組数: {groups}, 検査キー: {inspected}, 証拠: {evidence}, エラー: {error}）',
+  'main.rpcSavedRemoveHint': '(削除したい選択肢があれば、-1,2のように削除したい選択肢の番号にマイナスをつけて、カンマでつないで入力してください。)',
+  'main.rpcSavedInputInvalid': '入力が正しくありません。何も削除していません。',
+  'main.rpcSavedRemoved': '保存したノードを{count}件削除しました。',
+  'main.rpcSavedAllRemoved': '保存したノードはなくなりました。',
+  // 便 RPCRETRY（2026-12-07）: RPC の一時的な失敗の再試行と、上限を超えたときの表示
+  'rpc.retrying': 'RPC が混み合っています。{seconds} 秒待ってから再試行します（{attempt}/{max}）',
+  'reason.rpcRetryExhausted': '再試行しても RPC が応答しませんでした。データの不一致ではなく、RPC の応答の失敗です。時間をおくか別の RPC を選んで再実行してください。',
+  'reason.rpcOutage': 'RPC の失敗で止まりました。時間をおくか RPC を替えると検証できる見込みです',
+  'summary.rpcOutageStop': '再試行しても RPC の応答が失敗し続けたため、検証を最後まで進められませんでした。データの不一致ではなく、RPC の応答の失敗です。時間をおくか別の RPC を選んで再実行してください。',
+  'verdict.rpcOutage': 'RPC の失敗で検証を完了できませんでした — データの不一致ではありません。時間をおくか別の RPC を選んで再実行してください',
 };
 
 const zh = {
@@ -1109,6 +1133,8 @@ const zh = {
   'main.rpcChainMismatch': '该 RPC 的链 ID 为 {actual}，与期望值 {expected} 不符。请选择其他节点。',
   'main.rpcConnectFailed': '无法连接 RPC: {error}',
   'main.tzNotice': '（时间将使用本机默认时区 {tz} 显示）',
+  'main.waitSystemAudit': '正在从链上读取合约配线和管理员变更历史，可能需要几分钟。工具并未停止，请耐心等待。',
+  'main.waitMinute': '此步骤可能需要约1分钟。工具并未停止，请耐心等待。',
   'main.logsFallback': '所选 RPC 拒绝历史日志查询（eth_getLogs），因此仅日志改用公共 RPC {url} 获取。状态读取仍使用您选择的 RPC。用作候选的日志行会与状态 getter 核对；覆盖检查会检测日志数量、索引及最后一行 hash 的缺失。',
   'main.logsUnavailable': '所选 RPC 与所有公共回退 RPC 均无法获取历史日志（eth_getLogs）。请改选可大范围读取历史记录的 RPC（例如无需密钥的 Tenderly 公共 RPC，或付费方案的 Alchemy 等）后重试。',
   // K-S5-002: EthLock 存款台账
@@ -1530,6 +1556,16 @@ const zh = {
   'check.stageC.timelineNoGameSummary': '时间线无法核验的专用 noGame schema 与冻结选出一致（{players} 人；原因: {cause}）',
   'check.stageC.timelineNoGameEvidenceEmpty': '当前安全链状态下 Evidence 仍为0件（数量: {resultCount}）',
   'check.stageC.timelineNoGameChatNotStarted': 'timeline no-game 不存在表明聊天已开始的公开物（组数: {groups}, 已检查键: {inspected}, 证据: {evidence}, 错误: {error}）',
+  'main.rpcSavedRemoveHint': '(如需删除已保存的节点，请在其编号前加负号，并与要使用的编号用逗号连接，例如 -1,2。)',
+  'main.rpcSavedInputInvalid': '输入无效，未删除任何内容。',
+  'main.rpcSavedRemoved': '已删除 {count} 个已保存的节点。',
+  'main.rpcSavedAllRemoved': '已保存的节点已全部删除。',
+  // 便 RPCRETRY（2026-12-07）: RPC の一時的な失敗の再試行と、上限を超えたときの表示
+  'rpc.retrying': 'RPC 正忙。{seconds} 秒后重试（{attempt}/{max}）',
+  'reason.rpcRetryExhausted': '重试后 RPC 仍未响应。这是 RPC 的响应失败，不是数据不一致。请稍等片刻或改选其他 RPC 后重新运行。',
+  'reason.rpcOutage': '因 RPC 持续失败而停止；稍等片刻或更换 RPC 后有望验证此部分',
+  'summary.rpcOutageStop': '重试后 RPC 仍持续失败，验证无法完成。这是 RPC 的响应失败，不是数据不一致。请稍等片刻或改选其他 RPC 后重新运行。',
+  'verdict.rpcOutage': '因 RPC 持续失败而无法完成验证——不是数据不一致。请稍等片刻或改选其他 RPC 后重新运行',
 };
 
 const CATALOGS = { en, ja, zh };

@@ -295,7 +295,7 @@ for (const lang of ['ja', 'en', 'zh']) {
 {
   const noBranch = await scenario('ja', markedThrow, { indexMutation: [["} else if (!cfg.emergencySource && logsUnavailableFailure(e)) {", '} else if (false) {']] });
   eq([noBranch.category, noBranch.emitted.exitCode], ['fatal', 3], 'mutant (no index.js branch) is detected');
-  const noReason = await scenario('ja', markedThrow, { reportMutation: [["const stoppedReason = logsStop ? 'nodeLimit' : 'stopped';", "const stoppedReason = 'stopped';"]] });
+  const noReason = await scenario('ja', markedThrow, { reportMutation: [["const stoppedReason = logsStop ? 'nodeLimit' : rpcStop ? 'rpcOutage' : 'stopped';", "const stoppedReason = 'stopped';"]] });
   ok(noReason.text.includes(makeTranslator('ja')('reason.stopped')), 'mutant (no summary reason) is detected');
   const noTop = await scenario('ja', markedThrow, { reportMutation: [['const logsStop = logsUnavailableStop({ get });', 'const logsStop = null;']] });
   ok(!noTop.text.includes(`⚠ ${SENTENCE.ja}`), 'mutant (no top sentence) is detected');

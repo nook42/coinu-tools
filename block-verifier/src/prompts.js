@@ -63,6 +63,32 @@ async function readSecret(iface, query) {
   }
 }
 
+// 便 RPCDEL（2026-12-07）: 保存したノードの選択で「削除したい番号にマイナスを付け、採用したい番号とカンマでつなぐ」入力の解釈。
+// 例: "2"＝2を採用、"-1,2"＝1を削除して2を採用、"-1,-3"＝1と3を削除（採用なし）。
+// 返すのは { pick: 0起点または null, remove: 0起点の昇順の配列 }。壊れた入力は null（何も消さない）:
+// 空の項目・数でない・0・範囲外・同じ削除の重複・採用が2つ以上・同じ番号の削除と採用。全角の数字・記号は半角にそろえる。
+export function parseSelectionWithRemoval(answer, count) {
+  if (typeof answer !== 'string' || !Number.isInteger(count) || count < 1) return null;
+  const tokens = answer.normalize('NFKC').split(',').map((x) => x.trim());
+  const remove = new Set();
+  let pick = null;
+  for (const token of tokens) {
+    if (!/^-?[1-9][0-9]{0,8}$/.test(token)) return null;
+    const n = Number(token);
+    const index = Math.abs(n) - 1;
+    if (index >= count) return null;
+    if (n < 0) {
+      if (remove.has(index)) return null;
+      remove.add(index);
+    } else {
+      if (pick !== null) return null;
+      pick = index;
+    }
+  }
+  if (pick !== null && remove.has(pick)) return null;
+  return { pick, remove: [...remove].sort((a, b) => a - b) };
+}
+
 export function createPrompts({ nonInteractive = false } = {}) {
   let rl = null;
   let closing = false;
@@ -159,16 +185,25 @@ export function createPrompts({ nonInteractive = false } = {}) {
 
   // 選択肢リスト → 選択 index（0起点）。非対話時は defaultIndex。
   // items は文字列配列（表示のまま）。
-  async function choice(message, items, { defaultIndex = 0 } = {}) {
+  // allowRemove（便 RPCDEL）: 「-1,2」の形で削除と採用を一度に入れられる。通常の番号だけなら数を返し、
+  // 削除を含むときは { pick, remove }（0起点・pick は無ければ null）を返す。壊れた入力は invalidMessage を出して聞き直す。
+  async function choice(message, items, { defaultIndex = 0, allowRemove = false, footer = '', invalidMessage = '' } = {}) {
     if (nonInteractive) return defaultIndex;
     separateQuestion();
     output.write(`${message}\n`);
     items.forEach((item, i) => output.write(`  ${i + 1}) ${item}\n`));
+    if (allowRemove && footer) output.write(`${footer}\n`);
     let separate = false; // 初回の入力欄は同じ質問の選択肢に続ける。
     for (;;) {
       const answer = (await ask('> ', { separate })).trim();
       separate = true;
       if (answer === '') return defaultIndex;
+      if (allowRemove) {
+        const parsed = parseSelectionWithRemoval(answer, items.length);
+        if (parsed) return parsed.remove.length === 0 ? parsed.pick : parsed;
+        if (invalidMessage) output.write(`${invalidMessage}\n`);
+        continue;
+      }
       const n = Number(answer);
       if (Number.isInteger(n) && n >= 1 && n <= items.length) return n - 1;
     }

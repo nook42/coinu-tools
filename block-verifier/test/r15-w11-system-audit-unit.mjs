@@ -131,6 +131,10 @@ async function loadChainModule() {
       `const { archiveProbe, ArchiveUnavailableError, historicalStateFailure, isLogRangeFailure, isFixedWidthLogPlanLimit, markLogsUnavailable } = await import(${JSON.stringify(new URL('../src/archive.js', import.meta.url).href)});`,
     )
     .replace(
+      "import { createRpcRetry, withRpcRetryTransport, isRpcRetryExhausted } from './rpc-retry.js';",
+      `const { createRpcRetry, withRpcRetryTransport, isRpcRetryExhausted } = await import(${JSON.stringify(new URL('../src/rpc-retry.js', import.meta.url).href)});`,
+    )
+    .replace(
       "import { LEGACY_HASH_STORAGE_ALLOWLIST } from '../../Hardhat/bitcoinu/scripts/lib/collect-zkp-input.mjs';",
       'const LEGACY_HASH_STORAGE_ALLOWLIST = [];',
     )

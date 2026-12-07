@@ -1,3 +1,5 @@
+import { isRpcRetryExhausted } from './rpc-retry.js';
+
 // RPCの履歴state/ヘッダの型付き取得不能。応答から分類し、必要な検査だけへ伝える。
 export const ARCHIVE_UNAVAILABLE = 'archive_unavailable';
 
@@ -148,6 +150,8 @@ export function archiveProbe(client, cfg) {
 // 通常表示にHTTP要求/応答本文を流さない。DEBUGでのstack出力は呼出側に残す。
 export function conciseRpcText(value, translate = (key) => key) {
   if (value instanceof ArchiveUnavailableError) return translate('reason.archiveUnavailable');
+  // 便 RPCRETRY: 再試行の上限を超えた失敗は、データの不一致ではなく RPC の失敗と示す。
+  if ((typeof value === 'string' || value instanceof Error) && isRpcRetryExhausted(value)) return translate('reason.rpcRetryExhausted');
   const text = String(value ?? '');
   const fallback = text.split('\n--- original error ---\n');
   if (fallback.length === 2) {

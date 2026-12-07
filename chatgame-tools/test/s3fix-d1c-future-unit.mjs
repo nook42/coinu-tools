@@ -788,8 +788,11 @@ const officialLockModal = readFileSync(new URL('../../src/components/game/MultiS
     "const styles = { multiSessionBackdrop: 'backdrop', multiSessionPanel: 'panel' };");
   const compiled = transformSync(source, { loader: 'jsx', format: 'cjs', jsx: 'automatic' }).code;
   const module = { exports: {} };
+  // 版 27 の準備（便 MOBILESHEET の後）: 窓は useSheetModal を呼ぶ。PC の幅（active: false）と同じ形の偽物を渡す（木は前と同じ）。
+  const baseRequire = createRequire(import.meta.url);
   new Function('module', 'exports', 'require', compiled)(module, module.exports,
-    createRequire(import.meta.url));
+    (id) => (id === '../common/MobileSheet' ? { __esModule: true, useSheetModal: () => ({ active: false, close() {},
+      overlayProps: (own = {}) => own, panelProps: (own = {}) => own, footerProps: {} }) } : baseRequire(id)));
   const Modal = module.exports.default;
   for (const direction of ['late', 'early']) {
     const markup = renderToStaticMarkup(createElement(Modal, { t: (key) => key,
@@ -1091,7 +1094,8 @@ if (c3Mutation === 'c3-confirmed-only-on-save') {
   c3Page = c3Page.replace(anchor,
     "if ((deltaMs !== 0 || wsRaw.clockWarning?.warning) && Number.isFinite(review?.deviationMs)) check.confirmedDeviationMs = review.deviationMs;");
 }
-const c3BandText = t5bBetween(c3Page, "          {!isSpectator && wsRaw.phase === 'chatting' && wsRaw.clockWarning?.warning", "          {effectivePhase === 'chatting' && (");
+// 2026-12-05 便 SPECTSUBMIT: チャットの区画の条件が (effectivePhase === 'chatting' || spectatorSubmittingLog) になったので、終わりの目印を合わせる。
+const c3BandText = t5bBetween(c3Page, "          {!isSpectator && wsRaw.phase === 'chatting' && wsRaw.clockWarning?.warning", "          {(effectivePhase === 'chatting' || spectatorSubmittingLog) && (");
 assert.match(c3BandText, /warning\.direction === 'late'\s*\? ownClockVoteDeadline/,
   'C3a: own-clock deadline is in late band only');
 assert.match(c3BandText, /ownClockVoteDeadline\(ws\.chatCloseAt, -warning\.deviationMs\)/,

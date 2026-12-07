@@ -16,6 +16,7 @@ import {
 } from './config.js';
 import { createChain } from './chain.js';
 import { conciseRpcText, ArchiveUnavailableError, logsUnavailableFailure } from './archive.js';
+import { isRpcRetryExhausted } from './rpc-retry.js';
 import { createLocalR2, createR2 } from './r2.js';
 import { createPrompts } from './prompts.js';
 import { createReport, displayParams, messageId, stageVerdictIssues } from './report.js';
@@ -195,6 +196,23 @@ function rememberRpc(cfg, ui, url, kind) {
     : ui.t('main.rpcKeySaved', { provider: kind, path: savedPath }));
 }
 
+// 便 RPCDEL（2026-12-07）: 保存したノードのうち指定した番号（saved の0起点）だけを verifier-config.json から消す。
+// ほかの保存項目と lang は saveConfig が保つ。保存に失敗したら何も消さず（cfg も変えず）OS のエラー文を鍵を伏せて出す。
+function removeSavedRpcs(cfg, ui, saved, indices) {
+  const drop = new Set(indices.map((i) => saved[i]));
+  const kept = (cfg.customRpcs || []).filter((u) => !drop.has(u));
+  try {
+    saveConfig({ customRpcs: kept }, cfg.savedConfigPath);
+  } catch (e) {
+    ui.warn(redactRpcText(String(e?.message ?? e), configRpcUrls(cfg)));
+    return false;
+  }
+  cfg.customRpcs = kept;
+  ui.println(ui.t('main.rpcSavedRemoved', { count: drop.size }));
+  if (!kept.some((u) => displayRpcUrl(u) !== INVALID_RPC_URL)) ui.println(ui.t('main.rpcSavedAllRemoved'));
+  return true;
+}
+
 export async function setupChain(cfg, ui, prompts, connect = tryConnect) {
   const fromFlag = (cfg.flags?.rpc?.length ?? 0) > 0;
   const preset = Array.isArray(cfg.rpcUrls) && cfg.rpcUrls.length > 0;
@@ -220,7 +238,18 @@ export async function setupChain(cfg, ui, prompts, connect = tryConnect) {
       let pick = 0;
       if (saved.length > 1) {
         ui.section(ui.t('main.sectionSavedRpc'));
-        pick = await prompts.choice(ui.t('main.rpcSavedPrompt'), saved.map((u) => savedRpcLabel(u, ui.t)), { defaultIndex: 0 });
+        const answer = await prompts.choice(ui.t('main.rpcSavedPrompt'), saved.map((u) => savedRpcLabel(u, ui.t)), {
+          defaultIndex: 0, allowRemove: true, footer: ui.t('main.rpcSavedRemoveHint'), invalidMessage: ui.t('main.rpcSavedInputInvalid'),
+        });
+        if (typeof answer === 'number') pick = answer;
+        else {
+          // 便 RPCDEL: 「-1,2」＝1を削除して2を採用。削除だけなら残りで選び直す。
+          const removed = removeSavedRpcs(cfg, ui, saved, answer.remove);
+          if (answer.pick === null || !removed) continue;
+          const chain = await connect(cfg, ui, [saved[answer.pick]]);
+          if (chain) return chain;
+          continue;
+        }
       }
       const chain = await connect(cfg, ui, [saved[pick]]);
       if (chain) return chain;
@@ -260,7 +289,8 @@ export async function setupChain(cfg, ui, prompts, connect = tryConnect) {
 // 3-5. 1ブロック分の検証パス: 再利用確認 → ステージ実行（{stop} 尊重）→ まとめ
 // ---------------------------------------------------------------
 export async function verifyOneBlock(cfg, chain, ui, blockNum, { entrySessions = null } = {}) {
-  const report = createReport();
+  // 緊急モードでは RPC の上限超えでも FAIL を下げない（版 28 の Lean 監査 M-1・report.js の createReport）。
+  const report = createReport({ rpcDowngrade: !cfg.emergencySource });
   let emergencySource = null;
   if (cfg.emergencySource) {
     emergencySource = await resolveEmergencyGenerationMap({
@@ -337,6 +367,9 @@ export async function verifyOneBlock(cfg, chain, ui, blockNum, { entrySessions =
   // R26 決定0/8: 構築時の配線を第三者として逆参照し、権限変更は採点FAILと
   // 混同せず目立つWARN/factとして告知する。
   if (typeof chain.systemAudit === 'function') {
+    // 管理者の変更履歴は5契約ぶんをデプロイ時点から読むため、最初の見出しまで数分黙る。待ちを先に頼む。
+    ui.println('');
+    ui.println(ui.t('main.waitSystemAudit'));
     try {
       const audit = await chain.systemAudit();
       applyVerifiedTokenDisplay(ui.t, audit.wiring.token);
@@ -540,6 +573,14 @@ export async function verifyOneBlock(cfg, chain, ui, blockNum, { entrySessions =
       const { node } = logsUnavailableFailure(e);
       report.nodeLimited('check.main.fatal', e, { node });
       ui.warn(ui.t('summary.logsUnavailableStop', { node }));
+    } else if (!cfg.emergencySource && isRpcRetryExhausted(e)) {
+      // 便 RPCRETRY: RPC が再試行の上限を超えても応答しなかった。データの不一致ではないので
+      // FAIL（exit 2）にも fatal（exit 3）にも数えず、未検証の停止（partial・exit 1）にする。
+      // 緊急モードは従来どおり fatal（止まった検証から結果一式を書き出させない）。
+      stopped = true;
+      ctx.data.stopReason = 'not_ready';
+      report.rpcUnavailable('check.main.fatal', { error: e?.message || String(e) });
+      ui.warn(ui.t('summary.rpcOutageStop'));
     } else {
       // 予期しないエラーでも到達分のまとめは必ず出す（G4: fatal は check.main.fatal で可視化・exit 3）
       fatal = true;
@@ -561,9 +602,14 @@ function printStageVerdict(ui, report, ctx, key, before, res) {
   let icon;
   let text;
   const { firstFail, firstWarn, firstSkip } = stageVerdictIssues(report, key, before);
+  const news = report.list().slice(before);
   if (firstFail) {
     icon = '❌';
     text = t('verdict.fail', { first: t(messageId(firstFail), displayParams(firstFail.params, t)) });
+  } else if (news.some((e) => e.reason === 'rpc_unavailable')) {
+    // 便 RPCRETRY: RPC の失敗（再試行の上限）で検査できなかった項目がある。データの不一致ではない。
+    icon = '⚠';
+    text = t('verdict.rpcOutage');
   } else if (res?.stop && !res?.verifiedStop) {
     // FAILなしの停止 = 正当な未完了ゲート（not_ready）。
     // verifiedStop（応募0件等: ステージ自体は検証成功のまま終端）は ✅ 表示で停止する。
@@ -597,7 +643,7 @@ function printStageVerdict(ui, report, ctx, key, before, res) {
 export function categorize(outcome) {
   if (outcome.fatal) return 'fatal';
   if (outcome.report.hasFail()) return 'fail';
-  if (outcome.report.list().some((e) => e.reason === 'archive_unavailable')) return 'partial';
+  if (outcome.report.list().some((e) => e.reason === 'archive_unavailable' || e.reason === 'rpc_unavailable')) return 'partial';
   if (outcome.stopped) return 'partial'; // FAIL 無しの正当な not-ready 停止
   return 'full';
 }

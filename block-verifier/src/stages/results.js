@@ -5735,6 +5735,7 @@ export async function run(ctx) {
     ui.println(ui.t('stageC.merkleChecking'));
     await verifyMerkle(ctx, S, gm);
     ui.println(ui.t('stageC.timelineChecking'));
+    ui.println(ui.t('main.waitMinute'));
     await verifyTimeline(ctx, S, timing);
 
     report.fact('stageC.noGame', true);
@@ -5769,7 +5770,7 @@ export async function run(ctx) {
       // 試行の report と S は隔離し、MIRROR の本体は変更しない。
       const trialCtx = {
         ...ctx,
-        report: createReport(),
+        report: createReport({ rpcDowngrade: false }), // 緊急の試行（版 28 の Lean 監査 M-1）
         ui: { t: (...args) => ui.t(...args), println() {}, warn() {} },
         data: { ...ctx.data, emergencyRebuild: null },
       };
@@ -5989,6 +5990,7 @@ export async function run(ctx) {
   // manifest.rules は上の rulesPins で厳密照合するが、緊急再計算の入力権威にはしない。
   const { minChars, minMessages, chatCaps } = scoringThresholdsFromPins(ctx.cfg);
   ui.println(ui.t('stageC.scoringGroups', { count: S.groupDataList.length }));
+  ui.println(ui.t('main.waitMinute'));
   const allGroupResults = [];
   const scoreFailures = [];
   for (const { group } of S.groupDataList) {
@@ -6139,6 +6141,7 @@ export async function run(ctx) {
 
   // ── 9. タイムライン照合＋まとめ用ファクト ──
   ui.println(ui.t('stageC.timelineChecking'));
+  ui.println(ui.t('main.waitMinute'));
   await verifyTimeline(ctx, S, timing);
 
   // まとめ用ファクト

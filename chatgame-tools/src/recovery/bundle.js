@@ -1,6 +1,6 @@
 // src/recovery/bundle.js — 提出バンドルの byte-exact 再構成（v3.2/v3.3）
 //
-// MIRROR: src/components/game/SubmissionPhase.js:742-1485（handleSubmit の本体）。
+// MIRROR: src/components/game/SubmissionPhase.js:745-1490（handleSubmit の本体）。
 // React state → 引数に置換した以外はロジックをバイト等価に写す。VENDOR_SYNC.md に行範囲 sha256 を記録。
 // priority は署名の前に確かめて付け、偽なら欄なしの束に戻す。
 //

@@ -33,6 +33,7 @@ import { displayRpcUrl } from './rpc-privacy.js';
 import { archiveProbe, ArchiveUnavailableError, historicalStateFailure, isLogRangeFailure, isFixedWidthLogPlanLimit, markLogsUnavailable } from './archive.js';
 import { LEGACY_HASH_STORAGE_ALLOWLIST } from '../../Hardhat/bitcoinu/scripts/lib/collect-zkp-input.mjs';
 import { getLogsAdaptive } from '../vendor/workers/game_workers/lib/getlogs-adaptive.js';
+import { createRpcRetry, withRpcRetryTransport, isRpcRetryExhausted } from './rpc-retry.js';
 
 const GETLOGS_CHUNK = 2000; // evidence-reconciler.js と同じチャンク幅
 const LEGACY_HASH_STORAGE_SET = new Set(LEGACY_HASH_STORAGE_ALLOWLIST);
@@ -382,15 +383,28 @@ export function isRevertLike(err, includeDataLess = false) {
   return !!hit;
 }
 
-export function createChain(cfg, ui = null, transportOverride = null) {
+// options.rpcRetry: 再試行の回数・待ち・sleep の差し替え（試験用）。
+// options.retryOverride: transportOverride にも再試行の層を掛ける（試験用。本番は override を使わない）。
+export function createChain(cfg, ui = null, transportOverride = null, options = {}) {
   const urls = Array.isArray(cfg.rpcUrls) && cfg.rpcUrls.length
     ? cfg.rpcUrls
     : cfg.rpcPresets.map((p) => p.url);
 
+  // 便 RPCRETRY: 一時的な失敗（429・5xx・タイムアウト・接続の切断）は待ち時間を伸ばして読み直す。
+  // viem 側の再試行（約1秒）は切り、この層だけが再試行する。上限を超えたら RpcRetryExhaustedError。
+  const rpcRetry = createRpcRetry({
+    onNotice: ui?.println && ui?.t ? ({ attempt, max, waitMs }) => ui.println(ui.t('rpc.retrying', {
+      seconds: Math.max(1, Math.round(waitMs / 1000)), attempt, max,
+    })) : null,
+    ...(options.rpcRetry ?? {}),
+  });
+  const withRetry = (transport) => withRpcRetryTransport(transport, rpcRetry);
   const client = createPublicClient({
     // mainnet 以外（Hardhat 31337 等）は chain 定義なしの素の transport で読む
     chain: cfg.chainIdExpected === 1 ? mainnet : undefined,
-    transport: transportOverride ?? fallback(urls.map((u) => http(u))),
+    transport: transportOverride
+      ? (options.retryOverride ? withRetry(transportOverride) : transportOverride)
+      : withRetry(fallback(urls.map((u) => http(u, { retryCount: 0 })), { retryCount: 0 })),
   });
 
   let archiveCapability = { status: 'unknown', reason: 'not_probed' };
@@ -472,7 +486,7 @@ export function createChain(cfg, ui = null, transportOverride = null) {
     }
     if (cfg.chainIdExpected === 1) {
       budgetFallbacks ??= LOGS_FALLBACK_RPCS.map((url) => ({ url, width: LOGS_FALLBACK_CHUNK,
-        client: createPublicClient({ chain: mainnet, transport: http(url) }) }));
+        client: createPublicClient({ chain: mainnet, transport: withRetry(http(url, { retryCount: 0 })) }) }));
       // 前の範囲で成功したノードだけに固定しない。失敗したら次の候補を必ず試す。
       for (const cand of budgetFallbacks) {
         try {
@@ -519,7 +533,7 @@ export function createChain(cfg, ui = null, transportOverride = null) {
       if (cfg.chainIdExpected !== 1) throw primaryErr; // Hardhat等はフォールバックしない
       const candidates = logsFallback
         ? [logsFallback]
-        : LOGS_FALLBACK_RPCS.map((u) => ({ url: u, client: createPublicClient({ chain: mainnet, transport: http(u) }) }));
+        : LOGS_FALLBACK_RPCS.map((u) => ({ url: u, client: createPublicClient({ chain: mainnet, transport: withRetry(http(u, { retryCount: 0 })) }) }));
       for (const cand of candidates) {
         try {
           const logs = await getLogsViaFallback(cand, params, budget);
@@ -534,6 +548,9 @@ export function createChain(cfg, ui = null, transportOverride = null) {
           // 次の候補へ
         }
       }
+      // 便 RPCRETRY: 選んだ RPC が混雑で再試行の上限を超えたときは「範囲を読めない」ヒントを付けない
+      // （RPC の失敗であって、ノードの能力の問題ではない）。
+      if (isRpcRetryExhausted(primaryErr)) throw primaryErr;
       // 全滅: 平易なヒントを付けて元エラーを投げる
       const hint = ui ? ui.t('main.logsUnavailable') : 'eth_getLogs failed on the selected RPC and all public fallbacks — choose an RPC that can read historical records over wide ranges (e.g. Tenderly\'s public RPC, or a paid Alchemy plan)';
       primaryErr.message = `${hint}\n--- original error ---\n${primaryErr.message}`;
@@ -1440,6 +1457,7 @@ export function createChain(cfg, ui = null, transportOverride = null) {
   return {
     client,
     probeArchive,
+    rpcRetryStats: () => ({ ...rpcRetry.stats }),
     get archiveCapability() { return archiveCapability; },
     contracts,
     chainId,

@@ -57,7 +57,7 @@ function harness(lang, answers, { connectOk = () => true } = {}) {
   const queue = [...answers];
   const prompts = {
     isInteractive: true,
-    choice: async (message, items) => { log.prompts.push(message); log.menus.push(items); const a = queue.shift(); assert.equal(typeof a, 'number', `unexpected choice: ${message}`); return a; },
+    choice: async (message, items) => { log.prompts.push(message); log.menus.push(items); const a = queue.shift(); assert.ok(typeof a === 'number' || (a && typeof a === 'object'), `unexpected choice: ${message}`); return a; },
     text: async (message, options) => { log.texts.push([message, options?.secret === true]); const a = queue.shift(); assert.equal(typeof a, 'string', `unexpected text: ${message}`); return a; },
   };
   const ui = { t, println: (s) => log.lines.push(String(s)), warn: (s) => log.lines.push(String(s)), section: (s) => log.sections.push(s) };
@@ -230,6 +230,142 @@ for (const lang of SUPPORTED_LANGS) {
 }
 
 // ---------------------------------------------------------------
+// 6b. 便 RPCDEL（2026-12-07）: 保存が複数の2段目で「-1,2」＝1を削除して2を採用。削除だけなら選び直す。
+//     壊れた入力は何も消さず聞き直す。ほかの項目・lang は残り・ファイルは 0600 のまま・鍵は出さない。
+// ---------------------------------------------------------------
+const promptsMod = await load('../src/prompts.js');
+{
+  const parse = promptsMod.parseSelectionWithRemoval;
+  eq(parse('2', 3), { pick: 1, remove: [] }, 'parse: plain number adopts');
+  eq(parse(' 3 ', 3), { pick: 2, remove: [] }, 'parse: spaces ignored');
+  eq(parse('-1,2', 3), { pick: 1, remove: [0] }, 'parse: -1,2');
+  eq(parse('2,-1', 3), { pick: 1, remove: [0] }, 'parse: order free');
+  eq(parse('-3, -1', 3), { pick: null, remove: [0, 2] }, 'parse: several removals, no adoption');
+  eq(parse('-1,-2,-3', 3), { pick: null, remove: [0, 1, 2] }, 'parse: remove all');
+  eq(parse('－１，２', 3), { pick: 1, remove: [0] }, 'parse: full-width digits, minus and comma');
+  eq(parse('-2', 2), { pick: null, remove: [1] }, 'parse: removal only');
+  for (const bad of ['0', '-0', '4', '-4', '1,2', '-1,-1', '-1,1', '1,-1', '-1,', ',2', '-1,,2', 'a', '-a', '1.5', '--1', '+1', '- 1', '-1 2', '1e1', '', '   ', '99999999999']) {
+    eq(parse(bad, 3), null, `parse: invalid ${JSON.stringify(bad)}`);
+  }
+  eq(parse('1', 0), null, 'parse: no items');
+}
+
+const SAVED3 = [ALCHEMY_URL, INFURA_URL, CUSTOM_URL];
+const writeSaved = (name, extra = {}) => {
+  const path = fileOf(name);
+  writeFileSync(path, JSON.stringify({ lang: 'en', customRpcs: SAVED3, ...extra }, null, 2) + '\n', { mode: 0o600 });
+  return path;
+};
+const fileJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
+// 画面の代役: 保存の一覧の答えに { pick, remove }（0起点）を返す
+for (const lang of SUPPORTED_LANGS) {
+  const h = harness(lang, [0, { pick: 1, remove: [0] }]);
+  const cfg = { ...freshCfg(`del-${lang}`, SAVED3), savedConfigPath: writeSaved(`del-${lang}`) };
+  const chain = await real.setupChain(cfg, h.ui, h.prompts, h.connect);
+  eq(chain, { urls: [INFURA_URL] }, `${lang}: -1,2 adopts the second of the original list`);
+  eq(h.log.connects, [[INFURA_URL]], `${lang}: connects to the adopted node only`);
+  eq(fileJson(cfg.savedConfigPath), { lang: 'en', customRpcs: [INFURA_URL, CUSTOM_URL] }, `${lang}: only the deleted node is gone; lang kept`);
+  eq(cfg.customRpcs, [INFURA_URL, CUSTOM_URL], `${lang}: cfg follows the file`);
+  if (POSIX) eq(modeOf(cfg.savedConfigPath), 0o600, `${lang}: file stays 0600`);
+  eq(h.log.lines, [h.t('main.rpcSavedRemoved', { count: 1 })], `${lang}: one removal line`);
+  const shown = h.log.menus.flat().join('\n') + h.log.lines.join('\n') + h.log.prompts.join('\n');
+  ok(!shown.includes(ALCHEMY_KEY) && !shown.includes(INFURA_KEY) && !shown.includes('SECRETPATHTOKEN'), `${lang}: no secret shown`);
+}
+// 削除だけ: 残りが2件以上なら最初の選択へ戻り、残りで選び直せる
+{
+  const h = harness('ja', [0, { pick: null, remove: [0] }, 0, 1]);
+  const cfg = { ...freshCfg('del-only', SAVED3), savedConfigPath: writeSaved('del-only') };
+  const chain = await real.setupChain(cfg, h.ui, h.prompts, h.connect);
+  eq(h.log.menus[3], [TEXT.ja.infura, TEXT.ja.custom], 'removal only: the list is shown again without the deleted node');
+  eq(chain, { urls: [CUSTOM_URL] }, 'removal only: pick from the rest');
+  eq(fileJson(cfg.savedConfigPath).customRpcs, [INFURA_URL, CUSTOM_URL], 'removal only: file updated');
+}
+// 削除だけで1件になれば、最初の選択の「保存したノードを使う」は1件の接続になる
+{
+  const h = harness('ja', [0, { pick: null, remove: [0, 2] }, 0]);
+  const cfg = { ...freshCfg('del-to-one', SAVED3), savedConfigPath: writeSaved('del-to-one') };
+  const chain = await real.setupChain(cfg, h.ui, h.prompts, h.connect);
+  eq(chain, { urls: [INFURA_URL] }, 'two removed: the remaining one connects directly');
+  eq(h.log.lines[0], h.t('main.rpcSavedRemoved', { count: 2 }), 'two removed line');
+}
+// 全部消す: 保存なしの通常の選択に戻り、customRpcs の欄はファイルから消える（lang は残る）
+{
+  const h = harness('ja', [0, { pick: null, remove: [0, 1, 2] }, 0, 0]);
+  const cfg = { ...freshCfg('del-all', SAVED3), savedConfigPath: writeSaved('del-all') };
+  const chain = await real.setupChain(cfg, h.ui, h.prompts, h.connect);
+  eq(h.log.lines.slice(0, 2), [h.t('main.rpcSavedRemoved', { count: 3 }), h.t('main.rpcSavedAllRemoved')], 'remove all: both lines');
+  eq(h.log.menus[2].length, 4, 'remove all: back to the four normal options');
+  eq(chain, { urls: [PUBLIC_URL] }, 'remove all: normal selection continues');
+  eq(fileJson(cfg.savedConfigPath), { lang: 'en' }, 'remove all: customRpcs removed, lang kept');
+}
+// 保存に失敗したら何も消さない（cfg も変えない）・警告は鍵を伏せる（書き込み先が無いディレクトリ）
+{
+  const path = join(temp, 'no-such-dir', 'verifier-config.json');
+  const h = harness('ja', [0, { pick: 0, remove: [1] }, 0, 0]);
+  const cfg = { ...freshCfg('del-fail', SAVED3), savedConfigPath: path };
+  const chain = await real.setupChain(cfg, h.ui, h.prompts, h.connect);
+  eq(cfg.customRpcs, SAVED3, 'save failure: cfg unchanged');
+  eq(existsSync(path), false, 'save failure: nothing written');
+  ok(h.log.lines.length >= 1 && h.log.lines.every((l) => !l.includes(ALCHEMY_KEY) && !l.includes('SECRETPATHTOKEN')), 'save failure: no key in the warning');
+  ok(h.log.lines[0].includes('ENOENT'), 'save failure: the OS error is shown');
+  ok(!h.log.lines.includes(h.t('main.rpcSavedRemoved', { count: 1 })), 'save failure: no success line');
+  eq(chain, { urls: [ALCHEMY_URL] }, 'save failure: the run continues from the top menu with the list intact');
+}
+// 保存が1件のときの1段目・番号だけの採用は今までどおり（2段目に削除の入力は出ない）
+{
+  const h = harness('ja', [0]);
+  await real.setupChain(freshCfg('del-one-unchanged', [INFURA_URL]), h.ui, h.prompts, h.connect);
+  eq(h.log.menus.length, 1, 'one saved node: no second menu');
+}
+// 本物の prompts: 文言・壊れた入力の聞き直し・番号だけの戻り値
+{
+  const { spawn } = await import('node:child_process');
+  const promptsUrl = new URL('../src/prompts.js', import.meta.url).href;
+  // 実 prompts を別プロセスで動かし、標準入力へ1行ずつ間をあけて答えを流す（画面の出力と戻り値を見る）。
+  const run = (input, count, options = {}) => new Promise((resolve, reject) => {
+    const script = `const { createPrompts } = await import(${JSON.stringify(promptsUrl)});
+const p = createPrompts(); const items = Array.from({ length: ${count} }, (_, i) => 'item' + (i + 1));
+const result = await p.choice('Q', items, ${JSON.stringify(options)}); p.close(); console.log('\\nRESULT:' + JSON.stringify(result));`;
+    const child = spawn(process.execPath, ['--input-type=module', '-e', script], { stdio: ['pipe', 'pipe', 'pipe'] });
+    let out = '';
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => { out += d; });
+    const timer = setTimeout(() => { child.kill(); reject(new Error(`prompts probe timeout: ${out}`)); }, 20000);
+    child.on('close', () => {
+      clearTimeout(timer);
+      const m = out.match(/^RESULT:(.*)$/m);
+      if (!m) return reject(new Error(`prompts probe printed no result: ${out}`));
+      resolve({ result: JSON.parse(m[1]), out });
+    });
+    (async () => {
+      for (const line of input.split('\n').filter((l, i, all) => i < all.length - 1 || l !== '')) {
+        await new Promise((r) => setTimeout(r, 250));
+        child.stdin.write(`${line}\n`);
+      }
+    })();
+  });
+  const ja = makeTranslator('ja');
+  const options = { allowRemove: true, footer: ja('main.rpcSavedRemoveHint'), invalidMessage: ja('main.rpcSavedInputInvalid') };
+  const hint = '(削除したい選択肢があれば、-1,2のように削除したい選択肢の番号にマイナスをつけて、カンマでつないで入力してください。)';
+  eq(ja('main.rpcSavedRemoveHint'), hint, 'ja hint is the exact sentence');
+  eq(makeTranslator('en')('main.rpcSavedRemoveHint').includes('-1,2'), true, 'en hint has the example');
+  eq(makeTranslator('zh')('main.rpcSavedRemoveHint').includes('-1,2'), true, 'zh hint has the example');
+  const plain = await run('2\n', 3, options);
+  eq(plain.result, 1, 'real prompts: plain number returns the index');
+  ok(plain.out.includes(`  3) item3\n${hint}\n`), 'real prompts: hint printed right after the list');
+  const del = await run('-1,2\n', 3, options);
+  eq(del.result, { pick: 1, remove: [0] }, 'real prompts: -1,2');
+  const retry = await run('9\n-1,-1\n1,2\n-2\n', 3, options);
+  eq(retry.result, { pick: null, remove: [1] }, 'real prompts: invalid inputs re-asked until valid');
+  eq(retry.out.split(ja('main.rpcSavedInputInvalid')).length - 1, 3, 'real prompts: one short message per invalid input');
+  const empty = await run('\n', 3, { ...options, defaultIndex: 0 });
+  eq(empty.result, 0, 'real prompts: empty input keeps the default');
+  const old = await run('-1\n2\n', 3, {});
+  eq(old.result, 1, 'real prompts: without allowRemove a minus input is ignored as before');
+  ok(!old.out.includes('削除'), 'real prompts: no hint without allowRemove');
+}
+
+// ---------------------------------------------------------------
 // 7. 非対話（--rpc・--non-interactive・プリセット）は今までどおり問わない
 // ---------------------------------------------------------------
 {
@@ -371,5 +507,32 @@ await survives('full key in label', '../src/index.js', [['tail: key.slice(-4)', 
   else ok(true, 'mutant (no 0600) skipped on win32');
 }
 
+// 便 RPCDEL の変異: 削除しない・別の項目を消す・採用を無視する・同じ番号の削除と採用を通す
+const probeDelete = async (m) => {
+  const h = harness('ja', [0, { pick: 1, remove: [0] }]);
+  const path = writeSaved(`mut-del-${Math.random()}`);
+  const cfg = { ...freshCfg('mut-del', SAVED3), savedConfigPath: path };
+  const chain = await m.setupChain(cfg, h.ui, h.prompts, h.connect);
+  assert.deepEqual(chain, { urls: [INFURA_URL] });
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).customRpcs, [INFURA_URL, CUSTOM_URL]);
+};
+await survives('removal not saved', '../src/index.js', [['saveConfig({ customRpcs: kept }, cfg.savedConfigPath);', '/* not saved */']], probeDelete);
+await survives('wrong item removed', '../src/index.js', [['indices.map((i) => saved[i])', 'indices.map((i) => saved[i + 1])']], probeDelete);
+await survives('adoption ignored', '../src/index.js', [['connect(cfg, ui, [saved[answer.pick]])', 'connect(cfg, ui, [saved[0]])']], probeDelete);
+for (const [label, before, after] of [
+  ['adopt = delete accepted', 'if (pick !== null && remove.has(pick)) return null;', ''],
+  ['out of range accepted', 'if (index >= count) return null;', ''],
+  ['two adoptions accepted', 'if (pick !== null) return null;', ''],
+]) {
+  const mod = await load('../src/prompts.js', [[before, after]]);
+  let caught = false;
+  try {
+    assert.equal(mod.parseSelectionWithRemoval('-1,1', 3), null);
+    assert.equal(mod.parseSelectionWithRemoval('4', 3), null);
+    assert.equal(mod.parseSelectionWithRemoval('1,2', 3), null);
+  } catch { caught = true; }
+  ok(caught, `mutant (${label}) is detected`);
+}
+
 rmSync(temp, { recursive: true, force: true });
-console.log(`rpcsave-saved-node-unit: PASS (${assertions} assertions; 9 mutants killed)`);
+console.log(`rpcsave-saved-node-unit: PASS (${assertions} assertions; 15 mutants killed)`);

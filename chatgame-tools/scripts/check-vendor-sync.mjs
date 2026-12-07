@@ -142,7 +142,7 @@ const MIRRORS = [
   },
   {
     name: 'src/recovery/bundle.js buildSubmissionBundle',
-    declarationText: 'MIRROR: src/components/game/SubmissionPhase.js:742-1485（handleSubmit の本体）。',
+    declarationText: 'MIRROR: src/components/game/SubmissionPhase.js:745-1490（handleSubmit の本体）。',
     source: 'src/components/game/SubmissionPhase.js',
     // 🔴 2026-08-08: P-2026-0908（`planOnChainTrim` の impossible 時に溢れの原因 uid を
     //    表示する分岐）で、この範囲より前が **+12 行**。区間の中身は byte 一致のまま
@@ -212,8 +212,11 @@ const MIRRORS = [
     // 差し替えが入り +11 行、窓の中の handleSubmit に prepareOnly（オンチェーンの準備では署名・保存だけで WS へ送らない・
     // isSubmitting を立てない）と送る直前の setServerSendTried(true) が入った（旧窓との diff は +6 行・1行の置き換えだけ）。
     // 束の組立とバイト列は不変で、写し先は送信も画面の state も写さない＝本体は不変。窓を 742-1485 と sha だけ取り直した。
-    startLine: 742,
-    endLine: 1485,
+    // 2026-12-03（便 CBWSIG）: 窓の前に import の1行と切り詰めの再署名の2行が入り +3 行、窓の中の handleSubmit の外側の署名で
+    // ウォレットの答えの形（0x と hex 130 桁）を確かめる1か所（印つきの例外・+2 行）が入った。65 バイトの答えは素通しで束の組立とバイト列は不変、
+    // 形の合わない答えは前も束の組み立てで落ちていた。写し先の本体は不変（復元の文は範囲の外）。窓を 745-1490 と sha だけ取り直した。
+    startLine: 745,
+    endLine: 1490,
     // 2026-08-13: Round 25 C25-01/P25-01/V25-02 で production transport を
     // compact 1形式へ固定し、署名・暗号文・参照順の正準ゲートを再レビューした。
     // 2026-09-27 周33 便 S3C7（D-04 の後の文書の直し）: 正典（chatHash の useMemo の上の見出し）と
@@ -225,7 +228,7 @@ const MIRRORS = [
     // S3R5 便 DISP5（09b088876）: 窓の中は自己検証の失敗の文言（i18n の既定文）だけが変わった。写し先は文言を写さないので本体は不変。
     // RS-0: optional per-receipt memo changes no submitted bytes.
     // S3R6 便 SV5（d24034360）: 公開選択の印で publicWindowChosen を初期化する1行だけが窓内で変わった。束のバイト列には入らず写し先に相当はない。窓の前は SV5 の +8 行と SV6（e16b31382）の +10 行で動き、SV6 は窓内を変えていない（再レビュー）。
-    sha256: '8d3bdc1d69f10f9548716084bf6262102d0b59182150c590081935e85ad8496b',
+    sha256: '2a2836ce4f15a323edb597955bce3614ae0d2d260ea0cbadf0961fd8a342c9ff',
     mirrorFile: 'src/recovery/bundle.js',
     mirrorSignature: 'export async function buildSubmissionBundle({',
     mirrorSha256: '31e2bc39e85e82d5b40a4ae08557a0fe45ace5f605d2aad66ff6098fcea249e7',
@@ -304,8 +307,9 @@ const MIRRORS = [
     // 2026-11-29 便 AWAYBTN（「離席」ボタン・離席の戻り方）: 前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は byte 不変）。
     // 2026-11-29 便 LIKEVIEW（観戦の画面のいいねの確かめを ChatPhase に置いた）: 前方の import 2行と確かめの行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-30 便 STAMPSIZE・SOUNDVOL・SOUNDTONE の merge（前方の行）と便 CHATICONS（スマホのチャット画面の「離席」「送信」のアイコン・送信のボタンの中身だけ）で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
-    startLine: 299,
-    endLine: 311,
+    // 2026-12-07 版 27 の準備（便 MOBILESHEET の群 G5・ゲームのチャット中の窓をスマホのシートに）: ChatPhase の前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    startLine: 300,
+    endLine: 312,
     sha256: 'ee4215ec57745f108e5db9f6ff196ed74f70d9902312ad7e8a0a80041cef9a3e',
     mirrorFile: 'src/recovery/app.js',
     mirrorParts: [
@@ -354,8 +358,9 @@ const MIRRORS = [
     // 2026-11-29 便 AWAYBTN（「離席」ボタン・離席の戻り方）: 前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は byte 不変）。
     // 2026-11-29 便 LIKEVIEW（観戦の画面のいいねの確かめを ChatPhase に置いた）: 前方の import 2行と確かめの行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-30 便 STAMPSIZE・SOUNDVOL・SOUNDTONE の merge（前方の行）と便 CHATICONS（スマホのチャット画面の「離席」「送信」のアイコン・送信のボタンの中身だけ）で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
-    startLine: 392,
-    endLine: 415,
+    // 2026-12-07 版 27 の準備（便 MOBILESHEET の群 G5・ゲームのチャット中の窓をスマホのシートに）: ChatPhase の前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    startLine: 393,
+    endLine: 416,
     sha256: '8e14622e405f3e1ffa5e57e1502d2796985c0063a604929d93f030d8440b26d2',
     mirrorFile: 'src/recovery/app.js',
     mirrorSignature: 'function chatSendBlockReason(text) {',
@@ -450,8 +455,9 @@ const MIRRORS = [
     // 2026-11-29 便 LIKEVIEW（観戦の画面のいいねの確かめを ChatPhase に置いた）: 前方の import 2行と確かめの行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-30 便 STAMPSIZE・SOUNDVOL・SOUNDTONE の merge（前方の行）と便 CHATICONS（スマホのチャット画面の「離席」「送信」のアイコン・送信のボタンの中身だけ）で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-30 便 CHATICONS の続き（離席を ☺ の左へ入れ替え・注の1行）: 前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
-    startLine: 1389,
-    endLine: 1392,
+    // 2026-12-07 版 27 の準備（便 MOBILESHEET の群 G5・ゲームのチャット中の窓をスマホのシートに）: ChatPhase の前方の行で窓が動いた。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    startLine: 1394,
+    endLine: 1397,
     sha256: 'd094f4d3dc282229ddf76e8c5066c511304d97544e83cad26ec2bff7afb16473',
     mirrorFile: 'src/recovery/app.js',
     mirrorSignature: 'export function isTimestampVisible(timestamp, nowMs) {',

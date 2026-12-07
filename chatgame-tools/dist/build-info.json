@@ -70,7 +70,7 @@
   },
   "source": {
     "count": 22,
-    "digest": "3d9a588a1599d5e92fd36a8c715a0c5fd112bbd2a529fab12b6a37576e0ef997",
+    "digest": "7cbf653404235bdc4f034aac71a90510abf57a7e99739ab0f81d10bb2af0a3ce",
     "files": {
       "common/bounded-fetch.js": "9c94351472fd39556653417928eeeb1479bda176e3b08643479b86fe3ac4fb4d",
       "common/buffer-polyfill.js": "b3d8e7224ea3a59193d3e85bff4ffbcca7b63594afc275d390f7796d82e53554",
@@ -83,7 +83,7 @@
       "loader/sw.js": "7ae46c99124fa3711ae2f15b30f5081503596a73962c83172995c754accf7c2e",
       "loader/verify-core.js": "9e42e6daf577316ffa13f643308338ef298e1ad044ea0b3557badce6f883123a",
       "recovery/app.js": "d7ae4a8c8954016e5d230d8b67878923676766a0edcc2c2fc839f97e8a2d88c0",
-      "recovery/bundle.js": "b805bee38e7659953edc0ca9dce24aa446dab54d78b2701ac95a66f85da1642e",
+      "recovery/bundle.js": "e6e78ecdc1d9516036e00de15abb396b5f6de03a34d9a19291878a9cad8917a3",
       "recovery/discovery.js": "815a0e1da8fce62473df514d635feb035dbd6d1bce3fd0e7fed8a79e4e269df8",
       "recovery/identity.js": "6231940af265f9772d460020b9d53705c11f564a4a2dda8b2ab07749ec065756",
       "recovery/import-local-storage.js": "0341b753260bf2210eedb00a4dbb3d13c56409beb80ac52998e863f79f6ed11f",
@@ -101,7 +101,7 @@
   },
   "bundleInputs": {
     "count": 1225,
-    "digest": "4c4a4f58a1b7aa1bfa9daa887a24a5a39fa67cc0674c914fe5f6710a4dd442a2",
+    "digest": "2ee5cac0e544486a97cfa5a4afa4546e07f8605b77b0d52eed56d4e66d2a3f0b",
     "files": {
       "config.js": "e74dd87c72bd9844104439f4396c80bddd25a7d676aeeea49c545782b954c517",
       "node_modules/@ecies/ciphers/dist/aes/noble.js": "8da860b73d6facdc22d051fefc83648d6adb0cc9756150deedb5458337b52ce6",
@@ -1264,7 +1264,7 @@
       "src/loader/loader.js": "1b7657737407474bc55492e8e669cc8877b4af93ea57e0b7143b812ff5e14e22",
       "src/loader/verify-core.js": "9e42e6daf577316ffa13f643308338ef298e1ad044ea0b3557badce6f883123a",
       "src/recovery/app.js": "d7ae4a8c8954016e5d230d8b67878923676766a0edcc2c2fc839f97e8a2d88c0",
-      "src/recovery/bundle.js": "b805bee38e7659953edc0ca9dce24aa446dab54d78b2701ac95a66f85da1642e",
+      "src/recovery/bundle.js": "e6e78ecdc1d9516036e00de15abb396b5f6de03a34d9a19291878a9cad8917a3",
       "src/recovery/discovery.js": "815a0e1da8fce62473df514d635feb035dbd6d1bce3fd0e7fed8a79e4e269df8",
       "src/recovery/identity.js": "6231940af265f9772d460020b9d53705c11f564a4a2dda8b2ab07749ec065756",
       "src/recovery/import-local-storage.js": "0341b753260bf2210eedb00a4dbb3d13c56409beb80ac52998e863f79f6ed11f",

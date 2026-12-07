@@ -52,7 +52,7 @@ if (['projection', 'labelled_projection', 'coverage_domains', 'coverage_archive'
 if (mutation === 'whole_line') ({ makeUi } = await load('../src/index.js',
   (s) => s.replace('redactRpcText(value, configRpcUrls(cfg))', 'redactRpcText(conciseRpcText(value, translate), configRpcUrls(cfg))')));
 if (mutation === 'full_on_skip') ({ categorize } = await load('../src/index.js',
-  (s) => s.replace("  if (outcome.report.list().some((e) => e.reason === 'archive_unavailable')) return 'partial';", '')));
+  (s) => s.replace("  if (outcome.report.list().some((e) => e.reason === 'archive_unavailable' || e.reason === 'rpc_unavailable')) return 'partial';", '')));
 const resultModule = await load('../src/stages/results.js', (s) => mutation === 'invalid_cause'
   ? s.replace("if (!invalidEmergencyCause && !knownFinalityMismatch) report.unverified('check.stageC.timelineNoGameFinality', error, { reason: 'archive_unavailable' });",
     "report.unverified('check.stageC.timelineNoGameFinality', error, { reason: 'archive_unavailable' }); return false;") : s,

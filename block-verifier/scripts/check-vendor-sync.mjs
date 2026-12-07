@@ -807,8 +807,10 @@ const MIRRORS = [
     // 準備中の印の try/finally が入り、窓の中の handleSubmit に prepareOnly（署名・保存だけでWSへ送らない・isSubmitting を
     // 立てない）と送る直前の setServerSendTried(true) が入った。窓を 742-1485（744行）へ取り直した。旧窓との差は
     // この6行の追加と1行の置き換えだけで、提出物の組立・バイト列は不変（players.mjs は送信も画面の state も写さない）＝本体は不変。
-    startLine: 742,
-    endLine: 1485,
+    // 2026-12-03（便 CBWSIG）: 窓の前に +3 行、窓の中の handleSubmit の外側の署名でウォレットの答えの形（0x と hex 130 桁）を確かめる1か所（+2 行）。
+    // 65 バイトの答えは素通しで束の組立とバイト列は不変（写し先 players.mjs は不変）。窓を 745-1490 と sha だけ取り直した。
+    startLine: 745,
+    endLine: 1490,
     // T1j で players.mjs に出どころ門と chatCloseAt 引数を追加した。
     // T1l 時点の呼び出し元は chatCloseAt を渡さず、この MIRROR は配線の固定である。
     // 公式の提出構築の窓は cappedMessages から compact payload までを覆う。
@@ -818,7 +820,7 @@ const MIRRORS = [
     // RS-0: cappedMessages gets an optional claim memo; payload bytes and the
     // players mirror body are unchanged. The window also moved six lines.
     // S3R6 便 SV5（d24034360）: 窓内は控えに残す窓の条件の1行だけ。試験束は控えを持たず本体は不変。窓の前の行のずれは SV5 と SV6（e16b31382）。
-    sha256: '8d3bdc1d69f10f9548716084bf6262102d0b59182150c590081935e85ad8496b',
+    sha256: '2a2836ce4f15a323edb597955bce3614ae0d2d260ea0cbadf0961fd8a342c9ff',
     mirrorFile: 'test/players.mjs',
     mirrorSignature: 'export async function buildSubmissionPayload(player, {',
     mirrorSha256: 'fb4a2f84c3af2c94505b406540314e6e8e85c5321e672d4e135cce838c89718a',
