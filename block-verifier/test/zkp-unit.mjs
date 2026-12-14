@@ -28,6 +28,7 @@ import {
   ZKP_COLLECTION_FAILURE_CAUSES,
   ZKP_BLOCK_READ_CONCURRENCY,
   joinGuestSourceChunks,
+  pinnedVkeyForEpoch,
   recoverGuestSourceChunks,
   runZkpMode,
   unpackGuestSource,
@@ -56,6 +57,7 @@ import {
   SP1_IMAGE,
 } from '../../crates/pack-guest-source.mjs';
 import { WIRE_GUESTS } from '../src/wiring-vkeys.js';
+import { DEFAULTS } from '../src/config.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CRATES_ROOT = path.join(REPO_ROOT, 'crates');
@@ -366,6 +368,77 @@ try {
   );
 } finally {
   fs.rmSync(mismatchDataDir, { recursive: true, force: true });
+}
+
+console.log('=== vkey pin per epoch (便 GROUP5) ===');
+// 世代ごとの表に行があればその値、無ければ最新の1本（zkVkey）と比べる。
+eq(pinnedVkeyForEpoch({ zkVkey: pinnedVkey }, 0), { vkey: pinnedVkey, byEpoch: false }, '表が無ければ最新の1本');
+eq(pinnedVkeyForEpoch({ zkVkey: pinnedVkey, zkVkeyByEpoch: { 0: onchainVkey } }, 0),
+  { vkey: onchainVkey, byEpoch: true }, '表に世代0の行があればそれを使う');
+eq(pinnedVkeyForEpoch({ zkVkey: pinnedVkey, zkVkeyByEpoch: { 0: onchainVkey } }, 1),
+  { vkey: pinnedVkey, byEpoch: false }, '表に無い世代は最新の1本');
+eq(pinnedVkeyForEpoch({ zkVkeyByEpoch: { 0: onchainVkey } }, 1), { vkey: null, byEpoch: false }, '表にも最新の1本にも無ければ null');
+eq(pinnedVkeyForEpoch({ zkVkey: pinnedVkey, zkVkeyByEpoch: { 0: onchainVkey } }, undefined),
+  { vkey: pinnedVkey, byEpoch: false }, '世代の番号が無ければ表を引かない');
+eq(pinnedVkeyForEpoch({ zkVkey: pinnedVkey, zkVkeyByEpoch: [onchainVkey] }, 0),
+  { vkey: pinnedVkey, byEpoch: false }, '配列は表として扱わない');
+throws(() => pinnedVkeyForEpoch({ zkVkey: pinnedVkey, zkVkeyByEpoch: { 0: '0x1234' } }, 0),
+  /zkVkeyByEpoch\[0\]/, '表の行が vkey の形でなければ黙って別の値に落とさない');
+// 2026-12-10 便 GROUP5 の焼き直しで世代 1 を足した。件数を変えずに「世代0＝最新」から「最大の世代＝最新」へ置き換えた。
+eq(DEFAULTS.zkVkeyByEpoch[Math.max(...Object.keys(DEFAULTS.zkVkeyByEpoch).map(Number))], DEFAULTS.zkVkey,
+  '既定の表の最大の世代の値は、今の最新の1本と同じ値（世代を足したら最新の1本も一緒に替える）');
+eq(Object.keys(DEFAULTS.zkVkeyByEpoch).every((k) => /^(0|[1-9][0-9]*)$/.test(k)
+  && /^0x[0-9a-f]{64}$/.test(DEFAULTS.zkVkeyByEpoch[k])), true, '既定の表の鍵は世代の番号・値は vkey の形');
+eq(Object.values(DEFAULTS.zkVkeyByEpoch).includes(DEFAULTS.zkVkey), true, '最新の1本は表のどれかの世代の値');
+// 通しの確かめ: 世代を2つ持つチェーンで、選んだ世代の固定と比べる。
+const epoch1Vkey = `0x${'33'.repeat(32)}`;
+const twoEpochChain = () => ({
+  ...mismatchChain,
+  vkeyEpochs: async () => [
+    { index: 0, verifier: ZKP_EXPECTED.verifier, vkey: onchainVkey, guestSourceHash: mismatchSourceHash, activatedAt: 0 },
+    { index: 1, verifier: ZKP_EXPECTED.verifier, vkey: epoch1Vkey, guestSourceHash: mismatchSourceHash, activatedAt: 1 },
+  ],
+});
+// pick を与えると対話で世代を選ぶ（再現ビルドの同意は「いいえ」）。与えなければ対話なしの既定（最新の世代）。
+const runPinCase = async (cfgPins, pick) => {
+  const dir = fs.mkdtempSync(path.join(t44Tmp, 'bitcoinu-zkp-epochpin-'));
+  const lines = [];
+  const ui = { println: (line) => lines.push(String(line)), warn: (line) => lines.push(String(line)), t: (key) => key };
+  try {
+    const code = await runZkpMode(
+      { zkScanMaxBlock: 0, dataDir: dir, ...cfgPins },
+      twoEpochChain(), ui,
+      pick === undefined ? { isInteractive: false }
+        : { isInteractive: true, choice: async () => pick, yesNo: async () => false },
+    );
+    return { code, lines };
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+};
+{
+  // 対話なしの既定の選び方（最新の世代）で、世代1の固定と比べる。
+  const both = { zkVkey: epoch1Vkey, zkVkeyByEpoch: { 0: onchainVkey, 1: epoch1Vkey } };
+  const latest = await runPinCase(both);
+  eq(latest.lines.includes('zk.pinOkEpoch'), true, '新しい世代は新しい世代の固定と一致（pinOkEpoch）');
+  eq(latest.lines.includes('zk.pinDiffEpoch') || latest.lines.includes('zk.pinDiff'), false, '新しい世代で不一致の文を出さない');
+  // 旧い世代を選ぶと、旧い世代の固定と比べる（最新の1本は世代1の値なので、表が無ければ不一致になる盤）。
+  const old = await runPinCase(both, 0);
+  eq(old.lines.includes('zk.pinOkEpoch'), true, '旧い世代は旧い世代の固定と一致（pinOkEpoch）');
+  eq(old.lines.includes('zk.pinDiffEpoch') || old.lines.includes('zk.pinDiff'), false, '旧い世代で不一致の文を出さない');
+  const oldNoTable = await runPinCase({ zkVkey: epoch1Vkey }, 0);
+  eq(oldNoTable.code, 2, '表が無ければ、旧い世代は最新の1本と比べて不一致（今までの動き）');
+  eq(oldNoTable.lines.includes('zk.pinDiff'), true, '表が無いときの不一致の文（pinDiff）');
+  // 表の世代1の値がチェーンと違えば、最新の1本（zkVkey）が合っていても不一致にする（表が先）。
+  const wrongRow = await runPinCase({ zkVkey: epoch1Vkey, zkVkeyByEpoch: { 0: onchainVkey, 1: pinnedVkey } });
+  eq(wrongRow.code, 2, '世代の行がチェーンと違えば exit 2（最新の1本が合っていても）');
+  eq(wrongRow.lines.includes('zk.pinDiffEpoch'), true, '世代の固定の不一致の文（pinDiffEpoch）');
+  // 表に無い世代は最新の1本と比べる（今までの動き）。
+  const noRowOk = await runPinCase({ zkVkey: epoch1Vkey, zkVkeyByEpoch: { 0: onchainVkey } });
+  eq(noRowOk.lines.includes('zk.pinOk'), true, '表に無い世代は最新の1本と一致（pinOk）');
+  const noRowDiff = await runPinCase({ zkVkey: onchainVkey, zkVkeyByEpoch: { 0: onchainVkey } });
+  eq(noRowDiff.code, 2, '表に無い世代が最新の1本と違えば exit 2');
+  eq(noRowDiff.lines.includes('zk.pinDiff'), true, '表に無い世代の不一致の文（pinDiff）');
 }
 
 console.log('=== actual compressed package round trip ===');

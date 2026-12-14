@@ -35963,7 +35963,7 @@ crates/scoring-core/src/scoring.rs \u306E Rules::default()\uFF08\u30DF\u30E9\u30
       fail(`majorLangs mismatch: used=${brief(usedMajorLangs)}, recomputed=${brief(majorLangs)}`);
     }
     const prevAnchor = prevReader.summarize();
-    const derived = await formGroups(JSON.parse(JSON.stringify(players)), groupSeed, majorLangs);
+    const derived = await formGroups(JSON.parse(JSON.stringify(players)), groupSeed, majorLangs, blockNum);
     if (!Array.isArray(derived)) fail("re-run formGroups did not return an array");
     if (derived.length !== groups.length) {
       fail(`group count mismatch: written=${groups.length}, recomputed=${derived.length}`);
@@ -36850,8 +36850,8 @@ ${WHY}`);
     publicValuesBytes: 480
   });
   var ZKP_WIRE_EXPECTED = Object.freeze({
-    vkey: "0x00382340c4efdab8b43e1574f19fe2c6a1062723cc15b9f8676cca50b0394801",
-    elfSha256: "0x82d67aaaf43d2d8fe89eac9c7a52195acf7f3d0df8e3742f27d6615801141c48"
+    vkey: "0x00419819c0ae3789ca399855b8d24710fde84c482110f81ca61614312da3f47f",
+    elfSha256: "0xd0db79b0a22c7d981e95a2bba9a8fc188ef130a6e443e422e84ddf36560a9c88"
   });
   function bytesFromHex(value, bytes, label) {
     if (typeof value !== "string" || !new RegExp(`^0x[0-9a-fA-F]{${bytes * 2}}$`).test(value)) {
@@ -37347,6 +37347,27 @@ ${bodyHash.toLowerCase()}`;
   }
   var GAME_MAX_PLAYERS = 2100;
   var GROUP_SIZE = 4;
+  var GROUPING_RULE_V2_FROM_BLOCK = 6;
+  function assertGroupingBlockNum(blockNum) {
+    if (!Number.isSafeInteger(blockNum) || blockNum < 0) {
+      throw new Error(
+        `formGroups: blockNum must be a non-negative safe integer (got ${typeof blockNum === "bigint" ? `${blockNum}n` : JSON.stringify(blockNum)}) \u2014 \u7D44\u5206\u3051\u306E\u898F\u5247\u306F\u30D6\u30ED\u30C3\u30AF\u756A\u53F7\u3067\u6C7A\u307E\u308B\uFF08\u65E2\u5B9A\u5024\u306F\u7121\u3044\uFF09`
+      );
+    }
+  }
+  function groupCountForBlock(P, blockNum) {
+    assertGroupingBlockNum(blockNum);
+    if (blockNum >= GROUPING_RULE_V2_FROM_BLOCK) {
+      return Math.ceil(P / 5);
+    }
+    return Math.max(Math.floor(P / GROUP_SIZE), Math.ceil(P / (GROUP_SIZE + 1)));
+  }
+  function mixContributionTotal(minTotal, majTotal, total, blockNum) {
+    assertGroupingBlockNum(blockNum);
+    const fewMinors = minTotal > 0 && minTotal * 10 <= total;
+    const wanted = blockNum >= GROUPING_RULE_V2_FROM_BLOCK ? fewMinors ? 4 * minTotal : Math.floor((3 * minTotal + 1) / 2) : fewMinors ? 3 * minTotal : minTotal;
+    return Math.min(wanted, majTotal);
+  }
   var MAX_CHAIN_DEPOSIT_READS = GAME_MAX_PLAYERS * MAX_DEPOSIT_IDS;
   var MAJOR_LANG_MIN_COUNT = 200;
   var BATCH_INSERT_SIZE = 50;
@@ -43508,7 +43529,7 @@ GET /calc-status?block=${blockNum}`
           return { success: false, blockNum, error: progressData.error };
         }
         const groupSeed = deriveGroupSeed2(selectionData.randao, selectionData.applicantHash);
-        const groups = await this.formGroups(selectionData.players, groupSeed, majorLangs);
+        const groups = await this.formGroups(selectionData.players, groupSeed, majorLangs, blockNum);
         const groupSummary = this.createGroupSummary(blockNum, groups, selectionData);
         const blockSummaryForR2 = this.buildBlockSummaryForR2(blockNum, groups, majorLangs);
         progressData.phase = "verifying_grouping";
@@ -43526,7 +43547,7 @@ GET /calc-status?block=${blockNum}`
             groupSummary,
             blockSummary: blockSummaryForR2,
             // 独立再実行（this に依存する内部ヘルパーを使うのでメソッドとして渡す）
-            formGroups: (p, s, m) => this.formGroups(p, s, m),
+            formGroups: (p, s, m, n) => this.formGroups(p, s, m, n),
             // majorLangs の再導出。computeMajorLangs が読む前ブロック成果物だけを
             // 「アンカー検証つきの読み手」に差し替えるため、this を prototype にした
             // 使い捨てオブジェクトへ getR2Object を被せる（this 自体は書き換えない）。
@@ -53858,12 +53879,15 @@ ${detail}`
     //
     // 結託防止のため、非主要(マイナー)言語のプレイヤーはできる限り主要言語と混ぜる。
     //  Step 1: 主要言語バケット / マイナープールに分類。
-    //  Step 2: 非主要が当選者の10%以下なら3:1、それ以外は2:2を目標に主要言語から
-    //          ミックスプールへ比例拠出する。
+    //  Step 2: 主要言語からミックスプールへ比例拠出する。拠出の数は mixContributionTotal
+    //          （K 未満: 非主要が当選者の10%以下なら3:1、それ以外は2:2 ／ K 以上: 4:1、3:2）。
     //  Step 3: 残った主要言語は同言語グループ。ミックスでは非主要を組間へ分散し、
-    //          主要を同言語で連続配置する。各グループは3〜5人。
+    //          主要を同言語で連続配置する。各グループは3〜5人。組の数は groupCountForBlock。
     // ランダム選択はrandomSeed(SHA-256ベース)で決定論的に行う。
-    async formGroups(players, randomSeed, majorLangs = []) {
+    // 🔴 blockNum（ブロック番号）は必須。組分けの規則を決める唯一の入力で、既定値は置かない
+    //    （便 GROUP5。渡し忘れが黙って旧い式・新しい式のどちらかに落ちない）。
+    async formGroups(players, randomSeed, majorLangs, blockNum) {
+      assertGroupingBlockNum(blockNum);
       const ordered = this.validateAndOrderPlayers(players, randomSeed);
       const majorSet = new Set((majorLangs || []).map((raw) => {
         const normalized = normalizeLang2(raw);
@@ -53885,8 +53909,7 @@ ${detail}`
       }
       const majTotal = Object.values(majorBuckets).reduce((s, b) => s + b.length, 0);
       const minTotal = minorPool.length;
-      const threeToOne = minTotal > 0 && minTotal * 10 <= ordered.length;
-      const contributeTotal = Math.min(threeToOne ? 3 * minTotal : minTotal, majTotal);
+      const contributeTotal = mixContributionTotal(minTotal, majTotal, ordered.length, blockNum);
       const contributions = this.proportionalContribute(majorBuckets, contributeTotal);
       const mixedPool = [...minorPool];
       const remainingMajor = /* @__PURE__ */ Object.create(null);
@@ -53907,13 +53930,13 @@ ${detail}`
           continue;
         }
         const ordered2 = await this.seededShuffle(rem, randomSeed, `majgrp:${lang}`);
-        this.dealIntoGroups(ordered2, groups, idRef);
+        this.dealIntoGroups(ordered2, groups, idRef, blockNum);
       }
       if (mixedPool.length >= 3) {
         const ordered2 = await this.languageRoundRobinOrder(mixedPool, randomSeed, majorSet);
-        dealMixedGroups(ordered2, majorSet, groups, idRef);
+        dealMixedGroups(ordered2, majorSet, groups, idRef, blockNum);
       } else if (mixedPool.length > 0) {
-        this.absorbStragglers(mixedPool, groups, idRef);
+        this.absorbStragglers(mixedPool, groups, idRef, blockNum);
       }
       let gid = 0;
       for (const g of groups) {
@@ -53985,11 +54008,13 @@ ${detail}`
       return ordered;
     }
     // 並べ替え済みリストを 3〜5人のグループへ分配（i % G のラウンドロビン）。
-    //   G = max(floor(P/4), ceil(P/5)) … 端数を5人組に吸収しつつ最大5人を保証
-    dealIntoGroups(ordered, groups, idRef) {
+    //   G = groupCountForBlock(P, blockNum)
+    //     K 未満: max(floor(P/4), ceil(P/5)) … 端数を5人組に吸収しつつ最大5人を保証
+    //     K 以上: ceil(P/5) … 基本5人・端数は4人組
+    dealIntoGroups(ordered, groups, idRef, blockNum) {
       const P = ordered.length;
       if (P === 0) return;
-      const G = Math.max(Math.floor(P / GROUP_SIZE), Math.ceil(P / (GROUP_SIZE + 1)));
+      const G = groupCountForBlock(P, blockNum);
       const bins = Array.from({ length: G }, () => []);
       for (let i = 0; i < P; i++) bins[i % G].push(ordered[i]);
       for (const members of bins) groups.push({ groupId: idRef.v++, mixed: false, lang: null, members });
@@ -53997,7 +54022,8 @@ ${detail}`
     // 端数(1〜2名)を最小人数の既存グループへ混ぜる。6人以上になる場合はそのグループを
     // 取り除いて再分割し、全グループ3〜5人を保証する。
     // （formGroupsは3名以上で呼ばれるため、ここで groups が空になることはない＝安全弁）
-    absorbStragglers(stragglers, groups, idRef) {
+    // 閾値（5人を超えたら配り直す）はどのブロック番号でも同じ。配り直しの組の数だけが規則で変わる。
+    absorbStragglers(stragglers, groups, idRef, blockNum) {
       if (groups.length === 0) {
         groups.push({ groupId: idRef.v++, mixed: false, lang: null, members: [...stragglers] });
         return;
@@ -54009,7 +54035,7 @@ ${detail}`
         const idx = groups.indexOf(target);
         const members = target.members;
         groups.splice(idx, 1);
-        this.dealIntoGroups(members, groups, idRef);
+        this.dealIntoGroups(members, groups, idRef, blockNum);
       }
     }
     // ============================================================
@@ -56677,11 +56703,11 @@ ${detail}`
       }
     }
   };
-  function dealMixedGroups(ordered, majorSet, groups, idRef) {
+  function dealMixedGroups(ordered, majorSet, groups, idRef, blockNum) {
     const majors = ordered.filter((p) => majorSet.has(normalizeLang2(p.data?.lang)));
     const minors = ordered.filter((p) => !majorSet.has(normalizeLang2(p.data?.lang)));
     const P = ordered.length;
-    const G = Math.max(Math.floor(P / GROUP_SIZE), Math.ceil(P / (GROUP_SIZE + 1)));
+    const G = groupCountForBlock(P, blockNum);
     const bins = Array.from({ length: G }, () => ({ majors: [], minors: [] }));
     for (let i = 0; i < minors.length; i++) bins[i % G].minors.push(minors[i]);
     let cursor = 0;
@@ -60790,7 +60816,7 @@ ${detail}`
     let groups = null;
     if (!fallback2) {
       majorLangs = await gm.computeMajorLangs(blockNum);
-      groups = await gm.formGroups(selection.players, groupSeed, majorLangs);
+      groups = await gm.formGroups(selection.players, groupSeed, majorLangs, blockNum);
       const published = await getJson(`${r2Base}/entries/block${blockNum}/game_groups.json`, {
         timeoutMs: externalReadTimeoutMs
       });

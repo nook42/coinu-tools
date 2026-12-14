@@ -379,7 +379,8 @@ export async function verifyPreviousBlockArtifacts({
  * @param {object[]} args.groups           - formGroups の出力（これから D1/R2 へ書く現物）
  * @param {object}   args.groupSummary     - createGroupSummary の出力（game_groups.json 本文）
  * @param {object}   args.blockSummary     - buildBlockSummaryForR2 の出力（summary.json 本文）
- * @param {Function} args.formGroups       - async (players, seed, majorLangs) => groups（独立再実行）
+ * @param {Function} args.formGroups       - async (players, seed, majorLangs, blockNum) => groups（独立再実行。
+ *                                            第4引数はこの関数が検査した自分の blockNum を渡す）
  * @param {Function} args.recomputeMajorLangs - async (readVerified) => string[]
  * @param {Function} args.readText         - async (key) => string|null（R2 の生テキスト）
  * @param {Function} args.getResultHash    - async (n) => {hash, updated}（読めなければ throw）
@@ -451,7 +452,8 @@ export async function verifyGroupingIntegrity({
 
   // --- 4. formGroups の独立再実行 ---
   //     入力は権威的な players の**ディープコピー**（初回実行の出力とオブジェクト参照を共有させない）。
-  const derived = await formGroups(JSON.parse(JSON.stringify(players)), groupSeed, majorLangs);
+  // 便 GROUP5: 組分けの規則はブロック番号で決まる。呼び出し元の閉包の値ではなく、上で検査した自分の blockNum を渡す。
+  const derived = await formGroups(JSON.parse(JSON.stringify(players)), groupSeed, majorLangs, blockNum);
   if (!Array.isArray(derived)) fail('re-run formGroups did not return an array');
 
   // 4a. グループ数

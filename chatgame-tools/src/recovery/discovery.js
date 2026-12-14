@@ -857,7 +857,7 @@ export async function reconstructCommittedRoster({
   let groups = null;
   if (!fallback) {
     majorLangs = await gm.computeMajorLangs(blockNum);
-    groups = await gm.formGroups(selection.players, groupSeed, majorLangs);
+    groups = await gm.formGroups(selection.players, groupSeed, majorLangs, blockNum);
     const published = await getJson(`${r2Base}/entries/block${blockNum}/game_groups.json`, {
       timeoutMs: externalReadTimeoutMs,
     });

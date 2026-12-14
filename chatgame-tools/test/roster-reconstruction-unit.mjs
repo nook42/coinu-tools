@@ -184,7 +184,7 @@ const options = {
 };
 
 const initialGm = new GameMasterDO({ storage: {} }, {});
-const initialGroups = await initialGm.formGroups(players, GROUP_SEED, []);
+const initialGroups = await initialGm.formGroups(players, GROUP_SEED, [], BLOCK);
 const initialManifest = await buildRecomputedRosterManifest(0, initialGroups);
 // GM の D1 writer を実行し、JSON 往復した行から独立に manifest を組み立てる。
 const d1Rows = [];
@@ -1652,7 +1652,7 @@ try {
     selectionBlock1.randao, selectionBlock1.applicantHash, stringToHex('group'),
   ]));
   const block1Groups = await block1GameMaster.formGroups(
-    selectionBlock1.players, block1GroupSeed, block1MajorLangs,
+    selectionBlock1.players, block1GroupSeed, block1MajorLangs, 1,
   );
   objects.set(`${BASE}/entries/block1/game_groups.json`, {
     blockNum: 1,
@@ -1908,7 +1908,7 @@ try {
   const lateGm = new GameMasterDO({ storage: {} }, {});
   lateGm.getR2Object = async () => latePreviousSummary;
   const lateMajorLangs = await lateGm.computeMajorLangs(1);
-  const lateGroups = await lateGm.formGroups(selectionBlock1.players, block1GroupSeed, lateMajorLangs);
+  const lateGroups = await lateGm.formGroups(selectionBlock1.players, block1GroupSeed, lateMajorLangs, 1);
   const lateManifest = await buildRecomputedRosterManifest(1, lateGroups);
   check('M9b: Nの結果を組分け後に変えると実際に組内順が変わる盤面',
     lateManifest.hash !== block1Manifest.hash

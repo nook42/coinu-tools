@@ -20,7 +20,7 @@ import { locateCurrentResultRow } from '../prev-registration-witness.js';
 //    このモジュールから `recordEmergencyDifference`（stages/results.js）への依存は無くなった。
 //    差分記録を再び足すときは、対象ブロック側（checkResultReregistration）と
 //    必ず同じ便でそろえる（片方だけ直すと設計が割れる）。
-import { GameMasterDO } from '../../vendor/workers/game_workers/game-master-DO.js';
+import { GameMasterDO, GROUPING_RULE_V2_FROM_BLOCK } from '../../vendor/workers/game_workers/game-master-DO.js';
 
 // createGroupSummary 内の groups 写像（game-master-DO.js:10281-10287）と同形の公開グループ配列を再構成
 // （memberIds の `m.data?.uid || m.globalIndex` フォールバックも正典どおり写す）
@@ -463,7 +463,7 @@ export async function run(ctx) {
 
   let derived = lostPrevious?.canonicalGroups ?? (majorLangs === null
     ? null
-    : await withVendorLogging(() => gm.formGroups(players, groupSeed, majorLangs)));
+    : await withVendorLogging(() => gm.formGroups(players, groupSeed, majorLangs, N)));
   const currentGroupsMatch = derived !== null
     && canonicalEqual(toPublishedShape(derived), publishedGroups);
   let majorLangStatus = lostPrevious ? 'warn' : 'pass';
@@ -496,7 +496,7 @@ export async function run(ctx) {
   let declaredGroupsMatch = false;
   if (!currentGroupsMatch && !ctx.data.emergencySource && declaredMajorLangs !== null) {
     try {
-      declaredDerived = await withVendorLogging(() => gm.formGroups(players, groupSeed, declaredMajorLangs));
+      declaredDerived = await withVendorLogging(() => gm.formGroups(players, groupSeed, declaredMajorLangs, N));
       declaredGroupsMatch = canonicalEqual(toPublishedShape(declaredDerived), publishedGroups);
     } catch {
       declaredDerived = null;
@@ -731,7 +731,7 @@ export async function run(ctx) {
   // 各グループの lang / mixed / メンバーID順（＝タブーrotationの基準となる正準順序）
   const expectedGroups = toPublishedShape(derived);
   if (canonicalEqual(expectedGroups, publishedGroups)) {
-    report.check('check.stageB.groupsMatch', 'pass', { count: derived.length, index: -1, expected: '-', actual: '-' });
+    report.check('check.stageB.groupsMatch', 'pass', { count: derived.length, index: -1, expected: '-', actual: '-', ruleFrom: GROUPING_RULE_V2_FROM_BLOCK });
   } else {
     let firstDiff = null;
     const len = Math.max(expectedGroups.length, publishedGroups.length);
@@ -749,6 +749,9 @@ export async function run(ctx) {
       index: firstDiff?.index ?? -1,
       expected: firstDiff?.expected ?? '-',
       actual: firstDiff?.actual ?? '-',
+      // 2026-12-09 便 GROUP5（ユーザーの決め）: このツールが知る組分けの規則の切り替え（K）を文に載せる。
+      //   切り替えを知らない旧い版で新しいブロックを照合した FAIL と、本物の食い違いを見分ける手がかり。
+      ruleFrom: GROUPING_RULE_V2_FROM_BLOCK,
     });
   }
 

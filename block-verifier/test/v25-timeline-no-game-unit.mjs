@@ -462,7 +462,7 @@ async function runTimelineGroupingMismatch() {
     stringToHex('group'),
   ]));
   const gm = new GameMasterDO({ storage: {} }, {});
-  const groups = await gm.formGroups(players, groupSeed, []);
+  const groups = await gm.formGroups(players, groupSeed, [], N);
   const gameGroups = gm.createGroupSummary(N, groups, selection);
   gameGroups.groups[0].memberIds = ['not', 'the', 'selection'];
   const report = createReport();
@@ -634,7 +634,7 @@ async function runPrevAnchorGrouping({
     selection.randao, selection.applicantHash, stringToHex('group'),
   ]));
   const gm = new GameMasterDO({ storage: {} }, {});
-  const groups = await gm.formGroups(players, groupSeed, []);
+  const groups = await gm.formGroups(players, groupSeed, [], N1);
   const gameGroups = gm.createGroupSummary(N1, groups, selection);
   const summary = {
     schemaVersion: 2,
@@ -901,7 +901,7 @@ async function runP6StageB({
     selection.randao, selection.applicantHash, stringToHex('group'),
   ]));
   const gm = new GameMasterDO({ storage: {} }, {});
-  const groups = await gm.formGroups(players, groupSeed, groupedWith);
+  const groups = await gm.formGroups(players, groupSeed, groupedWith, p6N);
   const gameGroups = gm.createGroupSummary(p6N, groups, selection);
   const summary = {
     schemaVersion: 2,
@@ -1266,7 +1266,7 @@ const PREV_ANCHOR_CHECKS_UNVERIFIED = [
     `0x${'71'.repeat(32)}`, `0x${'72'.repeat(32)}`, stringToHex('group'),
   ]));
   const m11bGroups = await new GameMasterDO({ storage: {} }, {})
-    .formGroups(m11bPlayers, m11bSeed, ['ja']);
+    .formGroups(m11bPlayers, m11bSeed, ['ja'], p6N);
   const m11bRoster = baseResultsModule.reconstructCanonicalRosterPayloads(p6N, m11bGroups);
   const m11bRosterRow = await p6Write('m11b-roster.bin', m11bRoster.manifestText);
   const m11bRosterHash = buildRosterMemberCommitment({ blockNum: p6N,
@@ -1311,7 +1311,7 @@ const PREV_ANCHOR_CHECKS_UNVERIFIED = [
       && !r32SummaryOnlyNoRoster.lines.some((line) =>
         line.startsWith('##PREVIOUS_SUMMARY_LOST')));
   const m11cMixedGroups = await new GameMasterDO({ storage: {} }, {})
-    .formGroups(m11bPlayers, m11bSeed, []);
+    .formGroups(m11bPlayers, m11bSeed, [], p6N);
   const m11cMixedRoster = baseResultsModule.reconstructCanonicalRosterPayloads(p6N, m11cMixedGroups);
   const m11cMixedRosterRow = await p6Write('m11c-roster.bin', m11cMixedRoster.manifestText);
   const m11cMixedRosterHash = buildRosterMemberCommitment({ blockNum: p6N,
@@ -1355,7 +1355,7 @@ const PREV_ANCHOR_CHECKS_UNVERIFIED = [
       && m11cReady.report.getFact('stageB.previousResultVersion')?.selectedIndex === 0
       && !m11cReady.lines.some((line) => line.startsWith('##PREVIOUS_SUMMARY_LOST')));
   const m11cFrGroups = await new GameMasterDO({ storage: {} }, {})
-    .formGroups(m11bPlayers, m11bSeed, ['fr']);
+    .formGroups(m11bPlayers, m11bSeed, ['fr'], p6N);
   const m11cFrRoster = { blockNum: p6N,
     indexSha256: baseResultsModule.reconstructedRosterIndexSha256(m11cFrGroups),
     groups: m11cFrGroups.map((group) => ({ groupId: group.groupId,

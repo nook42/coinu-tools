@@ -1,3 +1,5 @@
+> **2026-12-10 便 GROUP5 の焼き直し:** `lib/zkp-protocol.js` の `ZKP_WIRE_EXPECTED` を、焼き直した FINAL（vkey `0x00419819…a3f47f`・ELF の SHA-256 `0xd0db79b0…a9c88`）に替えた正典から byte-exact に同期した（焼いたコミット `a540f2752`）。ほかの写しは変えていない。
+> **2026-11-27 便 GROUP5（組分けの規則のブロック番号での切り替え）:** `game-master-DO.js`（`GROUPING_RULE_V2_FROM_BLOCK`・`groupCountForBlock`・`mixContributionTotal`・`formGroups` の第4引数のブロック番号）と `lib/grouping-integrity.js`（再実行に自分の blockNum を渡す）を正典から byte 同一で COPY。GM を源とする MIRROR の窓（9 窓）は旧 sha256 の同じ行数の窓を全走査し、各1箇所に一致した位置へ行範囲だけを付け直した（本文・sha256 は不変）。 同日、Lean 監査 G5-L02 で `mixContributionTotal` の上の注の1行（「主要が非主要の1.5倍以上いれば」）を直した正典を COPY し直した（行数は不変・MIRROR の窓は動かない）。
 > **2026-11-25 便 PLAYAT:** 参加予定時刻の事前設定（GM の集める仕事 `availability_seed`・ChatGameDO の受け取る口 `/seed-availability` と WS の印）を正典から byte 同一で COPY。採点・名簿・提出物の行は変えていない。GM・ChatGameDO を源とする MIRROR の窓は、旧 sha256 の同じ行数の窓を新しい正典で全走査し、各1か所だけ一致した位置へ行範囲だけを付け直した（本文と sha256 は据え置き）。COPY の sha256 を更新した。
 > **2026-11-15 WR-PRE-ADMINGAS-FIX1:** GMの正常待ちからfee_cap_blockedを外した正典をbyte同一でCOPY。同じ行数の全GM MIRROR窓を旧sha256で全走査し、各1箇所に一致（行位置・本文・sha256は不変）。COPYのsha256を更新し、復元distを再生成した。ChatGameDOの写しは変更していない。
 > **2026-11-15 便 WR-PRE-PRESENCE:** presence の枠を容量120・30秒に1つ戻る形にし、不変activeの合図をuidごと60秒に1回まで配る ChatGameDO を正典から byte 同一で COPY。完了した WR-PRE-ADMINGAS の GM も同期した。対象の MIRROR は旧 sha256 の同長窓を全走査し、唯一一致の位置へ行範囲だけを付け直した。dist は Node 22 の既存 build/bundle.mjs で再生成する。
@@ -104,7 +106,7 @@ MIRROR 行は **正典ソースの該当行範囲**（1-indexed、`\n` 結合・
 | vendor path | source path | sha256 | type |
 |---|---|---|---|
 | `vendor/workers/auth_workers/lib/cors.js` | `workers/auth_workers/lib/cors.js` | `bcfcfc13e854eafcc6636b74a1498e29d41fb6c210712987037c7b638ca3d296` | COPY |
-| `vendor/workers/game_workers/game-master-DO.js` | `workers/game_workers/game-master-DO.js` | `f0e30eac3f337a65936e99e9aad4278d1e51231c2f07c26cd76bd1b1efb153fc` | COPY |
+| `vendor/workers/game_workers/game-master-DO.js` | `workers/game_workers/game-master-DO.js` | `facfe94334cb56bee7060e08d5dbf1816693f8d5ec71b9e828846a2770162083` | COPY |
 | `vendor/workers/game_workers/lib/roster-anchor-rule.js` | `workers/game_workers/lib/roster-anchor-rule.js` | `182deb697a5162478af2fc136b41619199b5796677a67fc09d8096a6e0d04453` | COPY |
 | `vendor/workers/game_workers/lib/roster-canonical.js` | `workers/game_workers/lib/roster-canonical.js` | `03e771389271388cc3433f57e5bf8013830a451ad1c3fad741b052262bf6d0ce` | COPY |
 | `vendor/workers/game_workers/chat-game-DO.js` | `workers/game_workers/chat-game-DO.js` | `7f6c0ae095f298b55c5605e4f1f830c0814d842c985201eb0df228e3f71b47dd` | COPY |
@@ -113,7 +115,7 @@ MIRROR 行は **正典ソースの該当行範囲**（1-indexed、`\n` 結合・
 | `vendor/workers/game_workers/lib/submission-limits.js` | `workers/game_workers/lib/submission-limits.js` | `22976d4c33b8d4e793b4c26910c7185cb09ff80705f7b80d1791353bf1e6056b` | COPY |
 | `vendor/workers/game_workers/lib/priority-fields.js` | `workers/game_workers/lib/priority-fields.js` | `b7437dc57fa403c562f0a99d10e155fa07bf182eac95904f80a12c6f53a0e2ec` | COPY |
 | `vendor/workers/game_workers/lib/evidence-compact-v1.js` | `workers/game_workers/lib/evidence-compact-v1.js` | `133523bd5dafb9c7aafcd557119401be7ab05ebee596abe17021a871caa96f2c` | COPY |
-| `vendor/workers/game_workers/lib/zkp-protocol.js` | `workers/game_workers/lib/zkp-protocol.js` | `b7a968747de416c752264b598842b4d7b0919647c7039070f7baaa064aa46172` | COPY |
+| `vendor/workers/game_workers/lib/zkp-protocol.js` | `workers/game_workers/lib/zkp-protocol.js` | `3f706aa41e768af4fdf45602e9db8916c600288c395f094e7c3305d594c82099` | COPY |
 | `vendor/workers/game_workers/lib/roster-member-root.js` | `workers/game_workers/lib/roster-member-root.js` | `de7e359205c8abb590acc40384f7abb7bb768ed62181aa8f78fcb1b407641564` | COPY |
 | `vendor/workers/game_workers/lib/evidence-sender-vectors.json` | `workers/game_workers/lib/evidence-sender-vectors.json` | `faa23efaa3455e6fd8507fa970a80f2ee47158f124c0bc21d776a43bea5d539d` | COPY |
 | `vendor/workers/game_workers/lib/group-witness.js` | `workers/game_workers/lib/group-witness.js` | `b658cea31609c05e218f1a510a1114718106daf395180d6ec8eabf823be2c3ce` | COPY |
@@ -128,7 +130,7 @@ MIRROR 行は **正典ソースの該当行範囲**（1-indexed、`\n` 結合・
 | `vendor/workers/game_workers/lib/block-lifecycle.js` | `workers/game_workers/lib/block-lifecycle.js` | `ba4c30e81ca10811fa7b8cd391038f4b1737557dbc09456fb6650d15c8bdcc2b` | COPY |
 | `vendor/workers/game_workers/lib/char-counter.js` | `workers/game_workers/lib/char-counter.js` | `ac2d679c0adc5a725de39687489bfe94057ec9f4006d60778537dd4d3c3bfe87` | COPY |
 | `vendor/workers/game_workers/lib/selection-integrity.js` | `workers/game_workers/lib/selection-integrity.js` | `43fa43e7dbc08183f689810a534964a51b170369ec7f48320c3a898040510c8c` | COPY |
-| `vendor/workers/game_workers/lib/grouping-integrity.js` | `workers/game_workers/lib/grouping-integrity.js` | `1fc51a515d95106c6c4af962ecfd150b112f573c6207c6b08852052c996311d9` | COPY |
+| `vendor/workers/game_workers/lib/grouping-integrity.js` | `workers/game_workers/lib/grouping-integrity.js` | `8e29a38cd6dd85cf051970ebb8c26390d61ba6bcbf5630a0fc10542e954f7cac` | COPY |
 | `vendor/workers/game_workers/lib/canonical-json.js` | `workers/game_workers/lib/canonical-json.js` | `8d994e475947d94a6fb8ee2845cd7047e8efd7e05ab86d62ffe72090a04e341f` | COPY |
 | `vendor/workers/game_workers/lib/select-winners.js` | `workers/game_workers/lib/select-winners.js` | `04f9432845786255d21d488af3b84cb0cc09ac240610de9a6a6f6457154dd786` | COPY |
 | `vendor/workers/game_workers/lib/claim-data-codec.js` | `workers/game_workers/lib/claim-data-codec.js` | `41d5a1028bdb38e6ee4d3f89a3dc15cbc4d51544197664d23de2158fae97fcf0` | COPY |
@@ -139,16 +141,16 @@ MIRROR 行は **正典ソースの該当行範囲**（1-indexed、`\n` 結合・
 | `vendor/workers/game_workers/lib/alert.js` | `workers/game_workers/lib/alert.js` | `35781307cc3497b6e30a4741e4e4e853d3743d803bce0bea7ea69ac682414e64` | COPY |
 | `vendor/workers/game_workers/lib/observation-write-failures.js` | `workers/game_workers/lib/observation-write-failures.js` | `25916214d12e97ef11a8ad424b73ccb6878667578d3e7d5ac3a3a9aceb201cfa` | COPY |
 | `vendor/workers/lottery_workers/select-winners.js` | `workers/lottery_workers/lottery-DO.js:2572-2659`（本体=2573-2658）／ `workers/game_workers/lib/select-winners.js` | `04f9432845786255d21d488af3b84cb0cc09ac240610de9a6a6f6457154dd786` | EXTRACT + COPY |
-| `src/stages/results.js mirrorRewardSplit` | `workers/game_workers/game-master-DO.js:11929-12087` | `320b6e967119dca5931207551995bdd3543d5a639feaec439f627fa3a269553e` | MIRROR |
-| `src/stages/results.js autoRosterTextFromSelection` | `workers/game_workers/game-master-DO.js:17311-17315`（Stage B selection から group0 を構築し、vendor の正準化を呼ぶ） | `c77ef5c98b2e2f974483c5e4b533628bf748e7566bf94da7ea963fdbe20b7986` | MIRROR |
-| `src/stages/results.js runAutoDistribute` | `workers/game_workers/game-master-DO.js:17352-17477`（`autoDistribute` の点数計算部＝B1 オンチェーン再検証 → memberResults（適格帯判定込み）→ COINU 按分 → 50/50 Split） | `1df9664d0e69182291d074fae90dff646eebe257ce47a6d3b07a72e4ba22060b` | MIRROR |
-| `src/stages/grouping.js toPublishedShape` | `workers/game_workers/game-master-DO.js:18675-18681`（`createGroupSummary` 内の公開 `groups` 写像） | `8c0caf301712ae3b40201922a1810e04190e1199fb2f573ff4721199786022d6` | MIRROR |
-| `src/stages/grouping.js countGroupsByLang` | `workers/game_workers/game-master-DO.js:18687-18697` | `46451a5b65b4a77861508ec844322cf4e47a0edd66776dc16b604841cf7a38ae` | MIRROR |
+| `src/stages/results.js mirrorRewardSplit` | `workers/game_workers/game-master-DO.js:11984-12142` | `320b6e967119dca5931207551995bdd3543d5a639feaec439f627fa3a269553e` | MIRROR |
+| `src/stages/results.js autoRosterTextFromSelection` | `workers/game_workers/game-master-DO.js:17366-17370`（Stage B selection から group0 を構築し、vendor の正準化を呼ぶ） | `c77ef5c98b2e2f974483c5e4b533628bf748e7566bf94da7ea963fdbe20b7986` | MIRROR |
+| `src/stages/results.js runAutoDistribute` | `workers/game_workers/game-master-DO.js:17407-17532`（`autoDistribute` の点数計算部＝B1 オンチェーン再検証 → memberResults（適格帯判定込み）→ COINU 按分 → 50/50 Split） | `1df9664d0e69182291d074fae90dff646eebe257ce47a6d3b07a72e4ba22060b` | MIRROR |
+| `src/stages/grouping.js toPublishedShape` | `workers/game_workers/game-master-DO.js:18735-18741`（`createGroupSummary` 内の公開 `groups` 写像） | `8c0caf301712ae3b40201922a1810e04190e1199fb2f573ff4721199786022d6` | MIRROR |
+| `src/stages/grouping.js countGroupsByLang` | `workers/game_workers/game-master-DO.js:18747-18757` | `46451a5b65b4a77861508ec844322cf4e47a0edd66776dc16b604841cf7a38ae` | MIRROR |
 | `src/stages/results.js rosterMembersOf` | `workers/game_workers/chat-game-DO.js:869-887`（`publishRosterFile` の canonicalRosterText 呼び出し・R2公開。公開キャッシュ喪失時にアンカー済み sha256 の照合相手を再構成するために要る） | `1e548c657d58f66ed592d2af8199e1aa5aa5092456c69dec9a6502f9684f33c2` | MIRROR |
-| `src/stages/results.js reconstructedRosterIndexSha256` | `workers/game_workers/game-master-DO.js:7451-7476`（`buildRosterIndex` と `publishRosterIndexBestEffort` 呼び手の groupId sort。配列添字以外の uid は挿入順） | `ebde280106257101672f3c27f9996225f96a142f9022d0fa2efaa5b5d630cb61` | MIRROR |
-| `src/stages/results.js reconstructCanonicalRosterPayloads index order` | `workers/game_workers/game-master-DO.js:7511-7514`（`rebuildAndPublishRosterManifest` の index 用 groupId sort と indexText） | `9e4206afcf1aa3579903b523eb55dde7ef7c5c4be9641a9f8a2224dbe3329c84` | MIRROR |
-| `src/stages/results.js reconstructCanonicalRosterPayloads manifest order` | `workers/game_workers/game-master-DO.js:7547-7548`（同関数の groups.sort と manifestText） | `6a41a1467ea787aa4dc9942ee15a46be57f83fa5e76eba6f09abca3c37a61f56` | MIRROR |
-| `src/stages/grouping.js getGroupSizeDistribution` | `workers/game_workers/game-master-DO.js:18701-18707` | `bb24b57c75500851c6d8751c2bb8b649a6f256e1cc1a3d92913c1f78aa39a8be` | MIRROR |
+| `src/stages/results.js reconstructedRosterIndexSha256` | `workers/game_workers/game-master-DO.js:7506-7531`（`buildRosterIndex` と `publishRosterIndexBestEffort` 呼び手の groupId sort。配列添字以外の uid は挿入順） | `ebde280106257101672f3c27f9996225f96a142f9022d0fa2efaa5b5d630cb61` | MIRROR |
+| `src/stages/results.js reconstructCanonicalRosterPayloads index order` | `workers/game_workers/game-master-DO.js:7566-7569`（`rebuildAndPublishRosterManifest` の index 用 groupId sort と indexText） | `9e4206afcf1aa3579903b523eb55dde7ef7c5c4be9641a9f8a2224dbe3329c84` | MIRROR |
+| `src/stages/results.js reconstructCanonicalRosterPayloads manifest order` | `workers/game_workers/game-master-DO.js:7602-7603`（同関数の groups.sort と manifestText） | `6a41a1467ea787aa4dc9942ee15a46be57f83fa5e76eba6f09abca3c37a61f56` | MIRROR |
+| `src/stages/grouping.js getGroupSizeDistribution` | `workers/game_workers/game-master-DO.js:18761-18767` | `bb24b57c75500851c6d8751c2bb8b649a6f256e1cc1a3d92913c1f78aa39a8be` | MIRROR |
 | `test/players.mjs buildSubmissionPayload` | `src/components/game/SubmissionPhase.js:745-1490`（`cappedMessages`、action snapshot正規化、receipt選別・自己集約、compact sanitize再署名まで。欄は任意で、この試験束は欄を組まない。D1b の提出窓判定は C） | `2a2836ce4f15a323edb597955bce3614ae0d2d260ea0cbadf0961fd8a342c9ff` | MIRROR |
 | `vendor/workers/game_workers/lib/load-test-context.js` | `workers/game_workers/lib/load-test-context.js` | `dfb455ef5f2b282925fa831cb1bbc9da0f0fac6d071ec3ef962fce5152e7b78b` | COPY |
 | `src/stages/results.js mirrorRewardSplit` | `src/stages/results.js`（ミラー本体＝`function mirrorRewardSplit(...)` のシグネチャ行から列0の `}` まで。F-7(b)-3 の**逆方向**の固定） | `489f45c5a68da54066417e181325dc4c42aa49329618301ae24c4d955f359cb9` | MIRROR-BODY |

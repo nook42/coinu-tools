@@ -935,7 +935,7 @@ const p6GroupSeed = keccak256(concatHex([
   p6Selection.randao, p6Selection.applicantHash, stringToHex('group'),
 ]));
 const p6Gm = new GameMasterDO({ storage: {} }, {});
-const p6ActualGroups = await p6Gm.formGroups(p6Players, p6GroupSeed, ['ja']);
+const p6ActualGroups = await p6Gm.formGroups(p6Players, p6GroupSeed, ['ja'], p6Block);
 const p6GameGroups = p6Gm.createGroupSummary(p6Block, p6ActualGroups, p6Selection);
 p6GameGroups.prevResultRegistration = { index: '0', registeredBlock: '30',
   registeredAt: '300', hash: p6OldCore };
@@ -1860,8 +1860,8 @@ const p15Gm = new GameMasterDO({ storage: {} }, {});
 const p15GroupSeed = keccak256(concatHex([
   p15Selection.randao, p15Selection.applicantHash, stringToHex('group'),
 ]));
-const p15HonestGroups = await p15Gm.formGroups(p15Players, p15GroupSeed, p15HonestLangs);
-const p15FalseGroups = await p15Gm.formGroups(p15Players, p15GroupSeed, p15FalseLangs);
+const p15HonestGroups = await p15Gm.formGroups(p15Players, p15GroupSeed, p15HonestLangs, p15Block);
+const p15FalseGroups = await p15Gm.formGroups(p15Players, p15GroupSeed, p15FalseLangs, p15Block);
 const p15HonestGroupRow = await p15Save('groups-honest',
   p15Gm.createGroupSummary(p15Block, p15HonestGroups, p15Selection));
 const p15FalseGroupRow = await p15Save('groups-false',
@@ -2635,7 +2635,7 @@ const p16SamePrev = { schemaVersion: 2, blockNum: p15Prev,
       userId: `p16-fr-${i}`, lang: 'fr', is_disqualified: 0,
     })) }] };
 const p16SameLangs = await p15MajorLangs(p16SamePrev);
-const p16SameGroups = await p15Gm.formGroups(p15Players, p15GroupSeed, p16SameLangs);
+const p16SameGroups = await p15Gm.formGroups(p15Players, p15GroupSeed, p16SameLangs, p15Block);
 const p16SameSummaryRow = await p15Save('summary-same-groups-other-langs',
   p15CurrentSummary(p16SameGroups, p16SameLangs));
 const p16SamePrevRow = await p15Save('previous-same-groups-other-langs', p16SamePrev);
@@ -2829,7 +2829,7 @@ async function m2FullGcpArchive(count, n = 0) {
     stringToHex('group')]));
   let groups = [];
   if (count >= 3) {
-    groups = await p15Gm.formGroups(players, groupSeed, []);
+    groups = await p15Gm.formGroups(players, groupSeed, [], n);
     const groupSummary = p15Gm.createGroupSummary(n, groups, selection);
     if (n > 0) groupSummary.prevResultRegistration = { status: 'none' };
     await put(`entries/block${n}/game_groups.json`, groupSummary);
@@ -8877,7 +8877,7 @@ if (process.env.U4_SKIP_LOCAL_SERVER !== '1') {
   };
   const groupSeed = keccak(concatHex([selection.randao, selection.applicantHash, stringToHex('group')]));
   const gmForBase = new GameMasterDO({ storage: {} }, {});
-  const derivedGroups = await gmForBase.formGroups(players, groupSeed, []);
+  const derivedGroups = await gmForBase.formGroups(players, groupSeed, [], N1);
   const gameGroups = gmForBase.createGroupSummary(N1, derivedGroups, selection);
   const currentSummary = {
     schemaVersion: 2,

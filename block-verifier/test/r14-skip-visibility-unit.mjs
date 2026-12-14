@@ -142,7 +142,8 @@ eq('D4-05 zkp-unitはfixture不在を基準赤として返す', zkpUnit.status, 
 // `zkp-unit.mjs` へ歯を足したら、この passed 件数も同時に直す。
 // 2026-09-27 便 C30F1c（C31-11）: fixture に依存しない証明付き Stage C 経路の歯10本と、
 //   fixture の後段から前へ移した1本で前段は 107→118。後段は 34（合成 fixture で実測）。WR-15-FIX4 で配線の命令の盤へ写し、123。
-ok('D4-05 前段assertの最終集計を表示する', /\b123 passed \/ 1 failed\b/.test(zkpUnitOutput));
+// 2026-11-27 便 GROUP5（便8）: 世代ごとの vkey の固定（pinnedVkeyForEpoch・zkVkeyByEpoch）の歯21本で 123→144。
+ok('D4-05 前段assertの最終集計を表示する', /\b144 passed \/ 1 failed\b/.test(zkpUnitOutput));
 ok('D4-05 fixture依存34本を明示skipする',
   zkpUnitOutput.includes('SKIP fixture依存の後段34 assertions'));
 ok('D4-05 未処理ENOENT stackへ退行しない',

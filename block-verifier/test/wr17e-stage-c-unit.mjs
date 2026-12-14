@@ -42,7 +42,7 @@ async function compareBoard(board) {
   const selection = JSON.parse(r2Data.get(`entries/block${N}/game_selection.json`));
   const gm = new GameMasterDO({ storage: {} }, {});
   const groups = selection.players.length >= 3
-    ? await gm.formGroups(selection.players, deriveGroupSeed(selection.randao, manifest.anchors.applicantHash), []) : [];
+    ? await gm.formGroups(selection.players, deriveGroupSeed(selection.randao, manifest.anchors.applicantHash), [], N) : [];
   const observed = new Map();
   const sourceFor = (data, readings) => ({
     async fetchJson(key) {
@@ -193,7 +193,7 @@ async function compareFullNormalBoard(board, corruptMembers = false) {
   const merkleRoot = readPublic(`merkle/block_${N}.json`).root;
   const laneManifest = JSON.parse(await readLane(board.laneDir, 'lane-manifest.json'));
   const groupsDerived = await gm.formGroups(selection.players,
-    deriveGroupSeed(selection.randao, laneManifest.anchors.applicantHash), []);
+    deriveGroupSeed(selection.randao, laneManifest.anchors.applicantHash), [], N);
   const deposits = new Map(groupsDerived.flatMap((group) => group.members.flatMap((player) =>
     JSON.parse(player.data.depIds).deposits.map((deposit) =>
       [String(deposit.id), { ...deposit, idTo: player.data.uid, owner: player.data.addr }]))));

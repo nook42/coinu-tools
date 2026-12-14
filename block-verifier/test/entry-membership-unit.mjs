@@ -292,9 +292,41 @@ const allCatalog = readFileSync(new URL('../src/i18n.js', import.meta.url), 'utf
 // 2026-12-07 便 RPCDEL: main.rpcSavedRemoveHint・rpcSavedInputInvalid・rpcSavedRemoved・rpcSavedAllRemoved の4鍵×3言語を各言語の末尾に足して 1449 → 1461。
 // 2026-12-07 便 VERIFWAIT: main.waitSystemAudit・main.waitMinute の2鍵×3言語を足して 1461 → 1467（待ちの依頼の行・表示だけ）。
 // 2026-12-07 便 RPCRETRY（merge）: rpc.retrying・reason.rpcRetryExhausted・reason.rpcOutage・summary.rpcOutageStop・verdict.rpcOutage の5鍵×3言語を足して 1467 → 1482。
-eq(allCatalog.length, 1482, 'REUSE R5: Stage3RUN-FIX3更新後とまとめの⓪の12文・FIX1の21文・enのrandomness・FIX2の3文とzhの公示中見出しを含む全言語の鍵数');
-eq(createHash('sha256').update(allCatalog.join('\n')).digest('hex'),
+// 2026-11-27 便 GROUP5（便8）: 世代ごとの vkey の固定の表示 zk.pinOkEpoch・zk.pinDiffEpoch を3言語に足した（6行）。
+//   足した6行を除いた並びは前のまま（下の priorCatalog の2本）。全体の鍵数と並びは別に固定する。
+//   2026-12-08 便 GROUP5 の再開（main 9cc12eba4 を merge）: 除いた並びを main の 1482 と sha に、全体を 1488 に付け直した。
+// 2026-12-09 便 GROUP5（ユーザーの決め）: check.stageB.groupsMatch の3言語の末尾に、ツールの組分けの規則の切り替え（{ruleFrom}）の
+//   括弧書きを足した。下の並びはその括弧書きだけを外して比べ、ほかの文と鍵が前のままであることを固定する（全体の sha は付け直した）。
+const GROUPS_MATCH_RULE_SUFFIX = [
+  " (grouping rule of this tool: groups of 5 as a rule from block {ruleFrom})",
+  "（本ツールの組分けの規則: ブロック {ruleFrom} 以降は基本5人）",
+  "（本工具的分组规则：自区块 {ruleFrom} 起原则上每组 5 人）",
+];
+const groupsMatchLines = allCatalog.filter((line) => line.startsWith("  'check.stageB.groupsMatch':"));
+eq(groupsMatchLines.length, 3, '便 GROUP5: groupsMatch は3言語');
+for (const line of groupsMatchLines) {
+  ok(GROUPS_MATCH_RULE_SUFFIX.filter((sfx) => line.endsWith(`${sfx}',`)).length === 1, `便 GROUP5: groupsMatch の末尾に規則の括弧書きが1つ: ${line.slice(0, 60)}`);
+}
+const stripRuleSuffix = (line) => {
+  if (!line.startsWith("  'check.stageB.groupsMatch':")) return line;
+  const sfx = GROUPS_MATCH_RULE_SUFFIX.find((x) => line.endsWith(`${x}',`));
+  return sfx ? `${line.slice(0, -(sfx.length + 2))}',` : line;
+};
+// 2026-12-09 便 GROUP5 の2回目の攻撃的レビュー（ユーザーの決めた文）: check.stageC.zkEpochRuleOldOnly・zkEpochRuleDiffers を3言語に足した（6行）。
+// 2026-12-11 便 GROUP5 の F4（ユーザーの決め「足す」・見せた文案のまま）: check.stageC.zkEpochVkeyDiffers を3言語に足した（3行・1494 → 1497）。
+// 2026-12-11 便 GROUP5 の F-1（ユーザーの決め「案 A（理由つき）」）: ⓪ の理由 reason.zkEpochWarn を3言語に足した（3行・1497 → 1500）。
+const priorCatalog = allCatalog
+  .filter((line) => !/^  'zk\.pin(?:Ok|Diff)Epoch':/.test(line))
+  .filter((line) => !/^  'check\.stageC\.zkEpochRule(?:OldOnly|Differs)':/.test(line))
+  .filter((line) => !/^  'check\.stageC\.zkEpochVkeyDiffers':/.test(line))
+  .filter((line) => !/^  "reason\.zkEpochWarn":/.test(line))
+  .map(stripRuleSuffix);
+eq(priorCatalog.length, 1482, 'REUSE R5: Stage3RUN-FIX3更新後とまとめの⓪の12文・FIX1の21文・enのrandomness・FIX2の3文とzhの公示中見出しを含む全言語の鍵数');
+eq(createHash('sha256').update(priorCatalog.join('\n')).digest('hex'),
   'adc40125a5c1181c75daf3335d02075c947d5ec47df015a9be855afe796a9c76', 'REUSE R5: Stage3RUN-FIX3の保存文・一致時の結論と、メニュー1・2の項目名（2026-11-20 ユーザーの文）とまとめの⓪の12文・FIX1の21文・enのrandomness・FIX2の3文（分配データまたは採用表の照合が不合格の言い回し）とzhの公示中見出しを反映した全文');
+eq(allCatalog.length, 1500, '便 GROUP5: 世代ごとの vkey の固定の表示（3言語×2鍵）と zkEpoch の規則の理由の文（3言語×2鍵）と F4 の vkey の違いの文（3言語×1鍵）と F-1 の ⓪ の理由（3言語×1鍵）を含む全言語の鍵数');
+eq(createHash('sha256').update(allCatalog.join('\n')).digest('hex'),
+  'ff1dec886283afdcf0a8220109c793362e1c6427384be62bb8392d0c2bb7c6dd', '便 GROUP5: 世代ごとの vkey の固定の表示と groupsMatch の規則の括弧書きと zkEpoch の規則の理由の文（12/9）と F4 の vkey の違いの文と F-1 の ⓪ の理由（12/11）を含む全言語の鍵と文');
 ok(!/\b(?:runGrouping|runResults)\s*\(/.test(currentSource), 'FLOW2 I2: グループ分けとStage Cは呼ばない');
 
 // Stage A/Bの結果だけ代役。再利用・入力再確認・配線・findEntry・表示は実関数を通す。

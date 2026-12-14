@@ -2,13 +2,13 @@
   "files": {
     "index.html": "6b5cf8d5ef398ba923843b615be851d6e3b5117f4bdf2f0c6ab09f5378398b96",
     "loader.bundle.js": "17ebce3f5d264f1ac9114baba537c1ffcd31040cf4ed1ff99da0fa2ab74a95e0",
-    "recovery.bundle.js": "53c8a7b996a72fb0ea9e21c1efafefe6264917c5d7acc6b98e9ebce1392f3478",
+    "recovery.bundle.js": "801ec4020827397bdce626c8bacc84e4991a8ff2a5883c921923728ca8e1cafb",
     "recovery.html": "5fcf1d493644871f0e23bfd73c1be82e5a2c30f3a03b6c39a173d5055c69ebf1",
     "sw.js": "7ae46c99124fa3711ae2f15b30f5081503596a73962c83172995c754accf7c2e"
   },
   "vendor": {
     "count": 56,
-    "digest": "8912e6d148715eab521dfe24f848faeafabe2f20be2fd2d3c90ff2e85957a705",
+    "digest": "ac4efc9b341d576ce5788b25385b16e03b05e0583a701c1c43ecb46a2afb60cf",
     "files": {
       "src/utils/chainAgreement.js": "017f786b5de633dd200afca145c0e5dfde2d321b72fd828bc1e8e30704cfc8e8",
       "src/utils/chainClock.js": "802ea3c15b3f6efd4630a23578e44d9ce2770f1e87240874e800e7f6a4f5f43e",
@@ -33,7 +33,7 @@
       "workers/entry_workers/lib/deposit-id.js": "082dd30c8b6244567bbe0df0f94350a4dda1eb5c18eef570e974f27890f14e58",
       "workers/entry_workers/lib/nostr-key.js": "b64777b36b2b6fc100bbe1217bb72f477872b5dfe9795d0a1d0465bb17451307",
       "workers/game_workers/chat-game-DO.js": "7f6c0ae095f298b55c5605e4f1f830c0814d842c985201eb0df228e3f71b47dd",
-      "workers/game_workers/game-master-DO.js": "f0e30eac3f337a65936e99e9aad4278d1e51231c2f07c26cd76bd1b1efb153fc",
+      "workers/game_workers/game-master-DO.js": "facfe94334cb56bee7060e08d5dbf1816693f8d5ec71b9e828846a2770162083",
       "workers/game_workers/lib/admin-tx-client.js": "e28a10df8cedb10943ae2d156756477beb2d1b76f5d85d8de17e7cf24b2def80",
       "workers/game_workers/lib/alert.js": "35781307cc3497b6e30a4741e4e4e853d3743d803bce0bea7ea69ac682414e64",
       "workers/game_workers/lib/block-lifecycle.js": "ba4c30e81ca10811fa7b8cd391038f4b1737557dbc09456fb6650d15c8bdcc2b",
@@ -49,7 +49,7 @@
       "workers/game_workers/lib/game-result-calculator.js": "887f3f15a20ebb6de68fb663f15d8daa24ed01c354954ff754fbd764dab7f2d5",
       "workers/game_workers/lib/getlogs-adaptive.js": "208c542eac569f2e9bf50e901ab6306866297a214d02ada19eeeb670c9a4869b",
       "workers/game_workers/lib/group-witness.js": "b658cea31609c05e218f1a510a1114718106daf395180d6ec8eabf823be2c3ce",
-      "workers/game_workers/lib/grouping-integrity.js": "1fc51a515d95106c6c4af962ecfd150b112f573c6207c6b08852052c996311d9",
+      "workers/game_workers/lib/grouping-integrity.js": "8e29a38cd6dd85cf051970ebb8c26390d61ba6bcbf5630a0fc10542e954f7cac",
       "workers/game_workers/lib/load-test-context.js": "dfb455ef5f2b282925fa831cb1bbc9da0f0fac6d071ec3ef962fce5152e7b78b",
       "workers/game_workers/lib/observation-write-failures.js": "25916214d12e97ef11a8ad424b73ccb6878667578d3e7d5ac3a3a9aceb201cfa",
       "workers/game_workers/lib/priority-fields.js": "b7437dc57fa403c562f0a99d10e155fa07bf182eac95904f80a12c6f53a0e2ec",
@@ -65,12 +65,12 @@
       "workers/game_workers/lib/service-binding.js": "c5822b482a89a8cd5152d948cb1d134daf60011f3a0f1fdb34058c9021cee337",
       "workers/game_workers/lib/submission-limits.js": "22976d4c33b8d4e793b4c26910c7185cb09ff80705f7b80d1791353bf1e6056b",
       "workers/game_workers/lib/timeline-check.js": "a68867797b1fc497b7115d8226b6c72ec5a088d6d5239c62d00f9330c0b14dff",
-      "workers/game_workers/lib/zkp-protocol.js": "b7a968747de416c752264b598842b4d7b0919647c7039070f7baaa064aa46172"
+      "workers/game_workers/lib/zkp-protocol.js": "3f706aa41e768af4fdf45602e9db8916c600288c395f094e7c3305d594c82099"
     }
   },
   "source": {
     "count": 22,
-    "digest": "7cbf653404235bdc4f034aac71a90510abf57a7e99739ab0f81d10bb2af0a3ce",
+    "digest": "4a2dba16ceca3950b3bc75bdf819c0c622ebd4594f4c53b5958c6e9d910faf37",
     "files": {
       "common/bounded-fetch.js": "9c94351472fd39556653417928eeeb1479bda176e3b08643479b86fe3ac4fb4d",
       "common/buffer-polyfill.js": "b3d8e7224ea3a59193d3e85bff4ffbcca7b63594afc275d390f7796d82e53554",
@@ -84,7 +84,7 @@
       "loader/verify-core.js": "9e42e6daf577316ffa13f643308338ef298e1ad044ea0b3557badce6f883123a",
       "recovery/app.js": "d7ae4a8c8954016e5d230d8b67878923676766a0edcc2c2fc839f97e8a2d88c0",
       "recovery/bundle.js": "e6e78ecdc1d9516036e00de15abb396b5f6de03a34d9a19291878a9cad8917a3",
-      "recovery/discovery.js": "815a0e1da8fce62473df514d635feb035dbd6d1bce3fd0e7fed8a79e4e269df8",
+      "recovery/discovery.js": "6f59c1fcd9bb2e88e4dee601e17508a997771c0a261e8932a8139930116c86a2",
       "recovery/identity.js": "6231940af265f9772d460020b9d53705c11f564a4a2dda8b2ab07749ec065756",
       "recovery/import-local-storage.js": "0341b753260bf2210eedb00a4dbb3d13c56409beb80ac52998e863f79f6ed11f",
       "recovery/index.html": "5fcf1d493644871f0e23bfd73c1be82e5a2c30f3a03b6c39a173d5055c69ebf1",
@@ -101,7 +101,7 @@
   },
   "bundleInputs": {
     "count": 1225,
-    "digest": "2ee5cac0e544486a97cfa5a4afa4546e07f8605b77b0d52eed56d4e66d2a3f0b",
+    "digest": "7d0102866417de30e4a0f142439159f31ce0964cdbde2ac8f3a5800254687be9",
     "files": {
       "config.js": "e74dd87c72bd9844104439f4396c80bddd25a7d676aeeea49c545782b954c517",
       "node_modules/@ecies/ciphers/dist/aes/noble.js": "8da860b73d6facdc22d051fefc83648d6adb0cc9756150deedb5458337b52ce6",
@@ -1265,7 +1265,7 @@
       "src/loader/verify-core.js": "9e42e6daf577316ffa13f643308338ef298e1ad044ea0b3557badce6f883123a",
       "src/recovery/app.js": "d7ae4a8c8954016e5d230d8b67878923676766a0edcc2c2fc839f97e8a2d88c0",
       "src/recovery/bundle.js": "e6e78ecdc1d9516036e00de15abb396b5f6de03a34d9a19291878a9cad8917a3",
-      "src/recovery/discovery.js": "815a0e1da8fce62473df514d635feb035dbd6d1bce3fd0e7fed8a79e4e269df8",
+      "src/recovery/discovery.js": "6f59c1fcd9bb2e88e4dee601e17508a997771c0a261e8932a8139930116c86a2",
       "src/recovery/identity.js": "6231940af265f9772d460020b9d53705c11f564a4a2dda8b2ab07749ec065756",
       "src/recovery/import-local-storage.js": "0341b753260bf2210eedb00a4dbb3d13c56409beb80ac52998e863f79f6ed11f",
       "src/recovery/lock-points.js": "40a426f9d06210e8491d358d0f197d392b2c21c3005d9526572d453096707347",
@@ -1296,7 +1296,7 @@
       "vendor/workers/auth_workers/lib/cors.js": "bcfcfc13e854eafcc6636b74a1498e29d41fb6c210712987037c7b638ca3d296",
       "vendor/workers/entry_workers/lib/deposit-id.js": "082dd30c8b6244567bbe0df0f94350a4dda1eb5c18eef570e974f27890f14e58",
       "vendor/workers/game_workers/chat-game-DO.js": "7f6c0ae095f298b55c5605e4f1f830c0814d842c985201eb0df228e3f71b47dd",
-      "vendor/workers/game_workers/game-master-DO.js": "f0e30eac3f337a65936e99e9aad4278d1e51231c2f07c26cd76bd1b1efb153fc",
+      "vendor/workers/game_workers/game-master-DO.js": "facfe94334cb56bee7060e08d5dbf1816693f8d5ec71b9e828846a2770162083",
       "vendor/workers/game_workers/lib/admin-tx-client.js": "e28a10df8cedb10943ae2d156756477beb2d1b76f5d85d8de17e7cf24b2def80",
       "vendor/workers/game_workers/lib/alert.js": "35781307cc3497b6e30a4741e4e4e853d3743d803bce0bea7ea69ac682414e64",
       "vendor/workers/game_workers/lib/block-lifecycle.js": "ba4c30e81ca10811fa7b8cd391038f4b1737557dbc09456fb6650d15c8bdcc2b",
@@ -1311,7 +1311,7 @@
       "vendor/workers/game_workers/lib/game-result-calculator.js": "887f3f15a20ebb6de68fb663f15d8daa24ed01c354954ff754fbd764dab7f2d5",
       "vendor/workers/game_workers/lib/getlogs-adaptive.js": "208c542eac569f2e9bf50e901ab6306866297a214d02ada19eeeb670c9a4869b",
       "vendor/workers/game_workers/lib/group-witness.js": "b658cea31609c05e218f1a510a1114718106daf395180d6ec8eabf823be2c3ce",
-      "vendor/workers/game_workers/lib/grouping-integrity.js": "1fc51a515d95106c6c4af962ecfd150b112f573c6207c6b08852052c996311d9",
+      "vendor/workers/game_workers/lib/grouping-integrity.js": "8e29a38cd6dd85cf051970ebb8c26390d61ba6bcbf5630a0fc10542e954f7cac",
       "vendor/workers/game_workers/lib/load-test-context.js": "dfb455ef5f2b282925fa831cb1bbc9da0f0fac6d071ec3ef962fce5152e7b78b",
       "vendor/workers/game_workers/lib/observation-write-failures.js": "25916214d12e97ef11a8ad424b73ccb6878667578d3e7d5ac3a3a9aceb201cfa",
       "vendor/workers/game_workers/lib/priority-fields.js": "b7437dc57fa403c562f0a99d10e155fa07bf182eac95904f80a12c6f53a0e2ec",
@@ -1327,7 +1327,7 @@
       "vendor/workers/game_workers/lib/service-binding.js": "c5822b482a89a8cd5152d948cb1d134daf60011f3a0f1fdb34058c9021cee337",
       "vendor/workers/game_workers/lib/submission-limits.js": "22976d4c33b8d4e793b4c26910c7185cb09ff80705f7b80d1791353bf1e6056b",
       "vendor/workers/game_workers/lib/timeline-check.js": "a68867797b1fc497b7115d8226b6c72ec5a088d6d5239c62d00f9330c0b14dff",
-      "vendor/workers/game_workers/lib/zkp-protocol.js": "b7a968747de416c752264b598842b4d7b0919647c7039070f7baaa064aa46172"
+      "vendor/workers/game_workers/lib/zkp-protocol.js": "3f706aa41e768af4fdf45602e9db8916c600288c395f094e7c3305d594c82099"
     }
   }
 }

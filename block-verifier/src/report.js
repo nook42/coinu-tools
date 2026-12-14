@@ -120,6 +120,14 @@ function weiToBtcu(wei) {
 }
 
 // fail/warn/skip 行に生パラメータを添える（テンプレートが拾わない詳細の取りこぼし防止）
+// まとめの ⚠ 行の詳細の長さ。applicantHash の再登録警告は全履歴の一覧そのものが監査材料なので省略しない。
+// 世代の vkey の違い（F4・epoch_vkey_differs）は、比べた固定値の全体を見せるため省略しない（文は足さない）。
+export function warnDetailLimit(entry) {
+  if (entry?.id === 'check.stageA.registrationCount') return Infinity;
+  if (entry?.id === 'check.stageC.zkEpoch' && entry.params?.reason === 'epoch_vkey_differs') return Infinity;
+  return 300;
+}
+
 function paramsSuffix(params, maxLength = 300, redactText = String) {
   if (!params || typeof params !== 'object' || Object.keys(params).length === 0) return '';
   let s;
@@ -172,6 +180,18 @@ export function messageId(entry) {
     if (entry.params?.legacyLatestOnly === true) return 'stageA.registrationCountLegacyLatestOnly';
     if (entry.params?.count === 'unavailable') return 'stageA.registrationCountUnavailable';
     return repeatedRegistrationMessageId('check.stageA.registrationCountWarn', entry);
+  }
+  // 2026-12-11 便 GROUP5 の F4（ユーザーの決め「足す」・文はユーザーに見せた文案のまま）: 世代の vkey が固定値と違う WARN。
+  if (entry.id === 'check.stageC.zkEpoch' && entry.status === 'warn'
+      && entry.params?.reason === 'epoch_vkey_differs') {
+    return 'check.stageC.zkEpochVkeyDiffers';
+  }
+  // 2026-12-09 便 GROUP5 の2回目の攻撃的レビュー（ユーザーの決めた文）: 世代の組分けの規則がツールと違う WARN は、
+  //   理由の符号でなく2つの K を載せた文で出す（世代が旧い規則だけなら OldOnly）。
+  if (entry.id === 'check.stageC.zkEpoch' && entry.status === 'warn'
+      && entry.params?.reason === 'epoch_grouping_rule_differs') {
+    return entry.params.epochGroupingRuleV2FromBlock == null
+      ? 'check.stageC.zkEpochRuleOldOnly' : 'check.stageC.zkEpochRuleDiffers';
   }
   if (entry.id === 'check.stageC.rootSubmitted') {
     if (entry.params?.reason === 'expected_timeline_no_game_omission') {
@@ -418,8 +438,7 @@ export function createReport({ rpcDowngrade = true } = {}) {
       ui.println('');
       ui.println(t('summary.warnsHeader'));
       for (const e of warns) {
-        // applicantHash の再登録警告は全履歴の一覧そのものが監査材料なので省略しない。
-        const detailLimit = e.id === 'check.stageA.registrationCount' ? Infinity : 300;
+        const detailLimit = warnDetailLimit(e);
         const params = displayParams(e.params, t);
         ui.println(`  ⚠ ${t(messageId(e), params)}${paramsSuffix(params, detailLimit, ui.redactText)}`);
       }
@@ -472,8 +491,13 @@ export function createReport({ rpcDowngrade = true } = {}) {
         } else {
           const publicValues = coverage.find((row) => row.area === 'proofPublicValues');
           const history = coverage.find((row) => row.area === 'proofHistory');
+          // 2026-12-11 便 GROUP5 の F-1（ユーザーの決め「案 A（理由つき）」）: 保証しないのが zkEpoch の WARN によるとき
+          // （公開値の行に fail と skip が無い）は「不合格」と言わない。保証しない判定と終了コードは変えない。
+          const { matches: publicValuesMatches } = VERIFICATION_AREAS.find((row) => row.area === 'proofPublicValues');
+          const zkEpochWarnOnly = st('check.stageC.zkEpoch') === 'warn'
+            && !list().some((entry) => publicValuesMatches.test(entry.id) && ['fail', 'skip'].includes(entry.status));
           const reason = !publicValues.verified ? publicValues.reason
-            : !canGuarantee('proofPublicValues') ? 'failed' : history.reason;
+            : !canGuarantee('proofPublicValues') ? (zkEpochWarnOnly ? 'zkEpochWarn' : 'failed') : history.reason;
           const key = publicValues.verified && canGuarantee('proofPublicValues')
             ? 'notVerified.zkProofHistory' : 'notVerified.zkProof';
           pending.push(t(key, { reason: t(`reason.${reason}`) }));

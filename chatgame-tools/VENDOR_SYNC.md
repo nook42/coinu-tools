@@ -1,3 +1,5 @@
+> **2026-12-10 便 GROUP5 の焼き直し:** `lib/zkp-protocol.js` の `ZKP_WIRE_EXPECTED` を、焼き直した FINAL（vkey `0x00419819…a3f47f`・ELF の SHA-256 `0xd0db79b0…a9c88`）に替えた正典から byte-exact に同期した（焼いたコミット `a540f2752`）。ほかの写しは変えていない。
+> **2026-11-27 便 GROUP5（組分けの規則のブロック番号での切り替え）:** `game-master-DO.js`（`GROUPING_RULE_V2_FROM_BLOCK`・`groupCountForBlock`・`mixContributionTotal`・`formGroups` の第4引数のブロック番号）と `lib/grouping-integrity.js`（再実行に自分の blockNum を渡す）を正典から byte 同一で COPY。GM を源とする MIRROR の窓（1 窓）は旧 sha256 の同じ行数の窓を全走査し、各1箇所に一致した位置へ行範囲だけを付け直した（本文・sha256 は不変）。 同日、Lean 監査 G5-L02 で `mixContributionTotal` の上の注の1行（「主要が非主要の1.5倍以上いれば」）を直した正典を COPY し直した（行数は不変・MIRROR の窓は動かない）。
 > **2026-11-30 便 CHATICONS の続き:** 「離席」を入力欄の行の先頭（☺ の左）へ入れ替え、離席の絵を「去る人と空いた椅子」にした。注の1行の分だけ `isTimestampVisible` の窓を旧 sha256 の唯一一致の位置へ付け直した（中身は不変）。
 
 > **2026-11-30 便 CHATICONS:** スマホのチャット画面（幅 600px 以下）で「離席」をコーヒーカップ、「送信」を紙飛行機のアイコンにした（`ChatPhase.js` の2つのボタンの中身と末尾のアイコンの関数だけ・送る判定の `handleSend` は変えていない）。この枝の便 STAMPSIZE・SOUNDVOL・SOUNDTONE の merge で前方の行が動いていた分と合わせて、ChatPhase の MIRROR の窓3つ（`hasVisibleConfirmedVote`・`chatSendBlockReason`・`isTimestampVisible`）を、旧 sha256 の同じ行数の窓を全走査した唯一一致の位置へ付け直した（中身は不変）。復元のコードと dist は変えていない。
@@ -157,7 +159,7 @@ MIRROR 行は **正典ソースの該当行範囲**（1-indexed・両端含む�
 | `vendor/workers/game_workers/lib/priority-fields.js` | `workers/game_workers/lib/priority-fields.js` | `b7437dc57fa403c562f0a99d10e155fa07bf182eac95904f80a12c6f53a0e2ec` | COPY |
 | `vendor/workers/game_workers/lib/evidence-compact-v1.js` | `workers/game_workers/lib/evidence-compact-v1.js` | `133523bd5dafb9c7aafcd557119401be7ab05ebee596abe17021a871caa96f2c` | COPY |
 | `vendor/workers/game_workers/lib/evidence-trim.js` | `workers/game_workers/lib/evidence-trim.js` | `d637a5a8f316612c7467da29947f55611ad79a81055a976d9d8bb051fc2dc90f` | COPY |
-| `vendor/workers/game_workers/lib/zkp-protocol.js` | `workers/game_workers/lib/zkp-protocol.js` | `b7a968747de416c752264b598842b4d7b0919647c7039070f7baaa064aa46172` | COPY |
+| `vendor/workers/game_workers/lib/zkp-protocol.js` | `workers/game_workers/lib/zkp-protocol.js` | `3f706aa41e768af4fdf45602e9db8916c600288c395f094e7c3305d594c82099` | COPY |
 | `vendor/workers/game_workers/lib/roster-member-root.js` | `workers/game_workers/lib/roster-member-root.js` | `de7e359205c8abb590acc40384f7abb7bb768ed62181aa8f78fcb1b407641564` | COPY |
 | `vendor/workers/game_workers/lib/evidence-sender-vectors.json` | `workers/game_workers/lib/evidence-sender-vectors.json` | `faa23efaa3455e6fd8507fa970a80f2ee47158f124c0bc21d776a43bea5d539d` | COPY |
 | `vendor/workers/game_workers/lib/group-witness.js` | `workers/game_workers/lib/group-witness.js` | `b658cea31609c05e218f1a510a1114718106daf395180d6ec8eabf823be2c3ce` | COPY |
@@ -172,11 +174,11 @@ MIRROR 行は **正典ソースの該当行範囲**（1-indexed・両端含む�
 | `vendor/workers/game_workers/lib/timeline-check.js` | `workers/game_workers/lib/timeline-check.js` | `a68867797b1fc497b7115d8226b6c72ec5a088d6d5239c62d00f9330c0b14dff` | COPY |
 | `vendor/workers/game_workers/lib/block-lifecycle.js` | `workers/game_workers/lib/block-lifecycle.js` | `ba4c30e81ca10811fa7b8cd391038f4b1737557dbc09456fb6650d15c8bdcc2b` | COPY |
 | `vendor/workers/game_workers/lib/selection-integrity.js` | `workers/game_workers/lib/selection-integrity.js` | `43fa43e7dbc08183f689810a534964a51b170369ec7f48320c3a898040510c8c` | COPY |
-| `vendor/workers/game_workers/lib/grouping-integrity.js` | `workers/game_workers/lib/grouping-integrity.js` | `1fc51a515d95106c6c4af962ecfd150b112f573c6207c6b08852052c996311d9` | COPY |
+| `vendor/workers/game_workers/lib/grouping-integrity.js` | `workers/game_workers/lib/grouping-integrity.js` | `8e29a38cd6dd85cf051970ebb8c26390d61ba6bcbf5630a0fc10542e954f7cac` | COPY |
 | `vendor/workers/game_workers/lib/canonical-json.js` | `workers/game_workers/lib/canonical-json.js` | `8d994e475947d94a6fb8ee2845cd7047e8efd7e05ab86d62ffe72090a04e341f` | COPY |
 | `vendor/workers/game_workers/lib/select-winners.js` | `workers/game_workers/lib/select-winners.js` | `04f9432845786255d21d488af3b84cb0cc09ac240610de9a6a6f6457154dd786` | COPY |
 | `vendor/workers/game_workers/lib/claim-data-codec.js` | `workers/game_workers/lib/claim-data-codec.js` | `41d5a1028bdb38e6ee4d3f89a3dc15cbc4d51544197664d23de2158fae97fcf0` | COPY |
-| `vendor/workers/game_workers/game-master-DO.js` | `workers/game_workers/game-master-DO.js` | `f0e30eac3f337a65936e99e9aad4278d1e51231c2f07c26cd76bd1b1efb153fc` | COPY |
+| `vendor/workers/game_workers/game-master-DO.js` | `workers/game_workers/game-master-DO.js` | `facfe94334cb56bee7060e08d5dbf1816693f8d5ec71b9e828846a2770162083` | COPY |
 | `vendor/workers/game_workers/lib/roster-anchor-rule.js` | `workers/game_workers/lib/roster-anchor-rule.js` | `182deb697a5162478af2fc136b41619199b5796677a67fc09d8096a6e0d04453` | COPY |
 | `vendor/workers/game_workers/lib/roster-canonical.js` | `workers/game_workers/lib/roster-canonical.js` | `03e771389271388cc3433f57e5bf8013830a451ad1c3fad741b052262bf6d0ce` | COPY |
 | `vendor/workers/game_workers/chat-game-DO.js` | `workers/game_workers/chat-game-DO.js` | `7f6c0ae095f298b55c5605e4f1f830c0814d842c985201eb0df228e3f71b47dd` | COPY |
@@ -289,7 +291,7 @@ MIRROR 行は **正典ソースの該当行範囲**（1-indexed・両端含む�
 
 | mirror | source range | sha256 | type |
 |---|---|---|---|
-| `vendor/workers/game_workers/game-master-DO.js publishAutoRosterFile` | `workers/game_workers/game-master-DO.js:17310-17319`（auto group0 の正準 writer） | `9580ed4dc1c7754e1d6c202b63527160393bcf5c84e8c2fef8e6a447888e02cd` | MIRROR |
+| `vendor/workers/game_workers/game-master-DO.js publishAutoRosterFile` | `workers/game_workers/game-master-DO.js:17365-17374`（auto group0 の正準 writer） | `9580ed4dc1c7754e1d6c202b63527160393bcf5c84e8c2fef8e6a447888e02cd` | MIRROR |
 | `src/recovery/bundle.js buildSubmissionBundle` | `src/components/game/SubmissionPhase.js:745-1490`（提出バンドルの組立。T4-3 の開始名簿・送信者確認はこの窓の外。D1b の提出窓判定は C。組み立ては `assembleSubmission`・`encodeSubmission` の2つの callback） | `2a2836ce4f15a323edb597955bce3614ae0d2d260ea0cbadf0961fd8a342c9ff` | MIRROR |
 | `src/recovery/relay-verify.js verifyRelayInner` | `src/hooks/useGameWebSocket.js:1124-1178`（inner署名検証・chat/action/presence/receipt。55行の中身は byte 同一） | `f0a85e6c5ff2edf6c339ce7a5c5e5621dba27b42f8cd11526c195bcfc91736cf` | MIRROR |
 | `src/recovery/app.js hasVisibleConfirmedVote` | `src/components/game/ChatPhase.js:300-312`（規則版数5の見える確定した投票とラスト10分の門。復元側の `hasVisibleConfirmedVote`・`canReportTarget`・純粋 helper `hasTimestampVisibleConfirmedVote` の3本を連結した hash） | `ee4215ec57745f108e5db9f6ff196ed74f70d9902312ad7e8a0a80041cef9a3e` | MIRROR |

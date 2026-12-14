@@ -28,7 +28,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 // G1（2026-07-18）: viem直接利用はproof個別検証の削除で不要になった（leaf/root計算は
 // vendoredのgm.buildMerkleTreeに一本化）。
-import { GameMasterDO } from '../../vendor/workers/game_workers/game-master-DO.js';
+import { GameMasterDO, GROUPING_RULE_V2_FROM_BLOCK } from '../../vendor/workers/game_workers/game-master-DO.js';
 import { canonicalRosterMember, canonicalRosterText } from '../../vendor/workers/game_workers/lib/roster-canonical.js';
 import {
   calculateGroupResults, getBlockRewardWei, calculateDepositPoints, parseDepositWei,
@@ -82,6 +82,8 @@ import {
   decodePublicValues,
   foldEvidenceAcc,
   ZKP_COLLECTION_FAILURE_CAUSES,
+  epochGroupingRuleMismatch,
+  epochVkeyDiffers,
 } from '../zkp.js';
 import {
   PREV_REGISTRATION_SENTINEL,
@@ -779,11 +781,29 @@ export function recordZkpState(ctx, S, zkInfo) {
       ...common,
       epoch: zkInfo.epoch.index,
     });
-    report.check('check.stageC.zkEpoch', 'pass', {
+    // 2026-12-08 便 GROUP5 の安全性の再確認: その世代のゲストの組分けの規則が、このブロックでこのツールの規則
+    // （vendor の GM の K）と食い違えば WARN（例: 旧い規則だけの世代 0 で K 以上のブロックを証明した）。
+    // 組分けそのものは段 B が N の規則で作り直して比べるので、食い違いの実害はそちらが FAIL にする（多層防御）。
+    // 2026-12-11 便 GROUP5 の F4（ユーザーの決め「足す」）: 世代の表は世代の番号で引くので、その世代の vkey が本ツールの固定値と
+    // 違えば、表の規則がその世代のゲストのものとは言えない。そのときは規則の食い違いでなく、こちらの WARN を1つ出す（合否は変えない）。
+    const vkeyDiff = epochVkeyDiffers(ctx.cfg, zkInfo.epoch.index, zkInfo.epoch.vkey);
+    const ruleMismatch = vkeyDiff ? null
+      : epochGroupingRuleMismatch(ctx.cfg, zkInfo.epoch.index, ctx.blockNum, GROUPING_RULE_V2_FROM_BLOCK);
+    report.check('check.stageC.zkEpoch', vkeyDiff || ruleMismatch ? 'warn' : 'pass', {
       epoch: zkInfo.epoch.index,
       verifier: zkInfo.epoch.verifier,
       vkey: zkInfo.epoch.vkey,
       guestSourceHash: zkInfo.epoch.guestSourceHash,
+      ...(vkeyDiff ? {
+        reason: 'epoch_vkey_differs',
+        pinnedVkey: vkeyDiff.pinnedVkey,
+        pinnedByEpoch: vkeyDiff.byEpoch,
+      } : {}),
+      ...(ruleMismatch ? {
+        reason: 'epoch_grouping_rule_differs',
+        epochGroupingRuleV2FromBlock: ruleMismatch.epochFromBlock,
+        toolGroupingRuleV2FromBlock: ruleMismatch.toolFromBlock,
+      } : {}),
     });
     report.check('check.stageC.zkVerifierIdentity',
       String(zkInfo.epoch.verifier).toLowerCase() === ZKP_EXPECTED.verifier.toLowerCase() ? 'pass' : 'fail', {

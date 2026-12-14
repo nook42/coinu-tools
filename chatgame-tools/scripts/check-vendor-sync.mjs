@@ -133,7 +133,8 @@ const MIRRORS = [
     // 2026-11-15 便 WR-PRE-PRESENCE（presence の時間回復・合図の配信・ADMINGAS の同期）: 前方で +25 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-15 WR-PRE-ADMINGAS-FIX1: 同長窓を全走査し唯一一致を再確認。本文・sha256・行位置は不変。
     // 2026-11-25 便 PLAYAT（参加予定時刻の事前設定: 集める仕事 availability_seed）: 前方で +349 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
-    startLine: 17310, endLine: 17319,
+    // 2026-11-27 便 GROUP5（組分けの規則のブロック番号での切り替え）: GM の前方で +55 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    startLine: 17365, endLine: 17374,
     sha256: '9580ed4dc1c7754e1d6c202b63527160393bcf5c84e8c2fef8e6a447888e02cd',
     mirrorFile: 'vendor/workers/game_workers/game-master-DO.js',
     mirrorSignature: '  async publishAutoRosterFile(blockNum, players) {',

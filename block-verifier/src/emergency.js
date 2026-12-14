@@ -1990,6 +1990,7 @@ async function selectPreviousBlockInputs({
         groupingEvidence.selection.players,
         groupingEvidence.groupSeed,
         majorLangs,
+        blockNum,
       ));
       const reproducesGroups = isDeepStrictEqual(
         emergencyPublishedGroups(groups),
@@ -2052,6 +2053,7 @@ async function selectPreviousBlockInputs({
       const declaredGroups = await withVendorLogging(() => gm.formGroups(
         groupingEvidence.selection.players, groupingEvidence.groupSeed,
         groupingEvidence.summary.majorLangs,
+        blockNum,
       ));
       if (!isDeepStrictEqual(emergencyPublishedGroups(declaredGroups),
         emergencyPublishedGroups(canonicalGroups))) {
@@ -2701,12 +2703,12 @@ export async function selectGcpGroupGameInputs({ sourceDir, index, chain, blockN
   for (const option of options) {
     try {
       if (option.stage === 'historical-summary-lost') {
-        const value = await withVendorLogging(() => gm.formGroups(selection.data.players, groupSeed, option.langs));
+        const value = await withVendorLogging(() => gm.formGroups(selection.data.players, groupSeed, option.langs, n));
         prepared.push({ ...option, value, published: emergencyPublishedGroups(value), byLang: null,
           sizes: null, indexSha256: pinnedRosterIndexSha256 });
         continue;
       }
-      const value = await withVendorLogging(() => gm.formGroups(selection.data.players, groupSeed, option.langs));
+      const value = await withVendorLogging(() => gm.formGroups(selection.data.players, groupSeed, option.langs, n));
       const byLang = Object.create(null);
       const sizes = {};
       for (const group of value) {

@@ -15,8 +15,8 @@ export const ZKP_EXPECTED = Object.freeze({
 
 // 焼成済み配線 FINAL の固定 pin（WR-BAKE record.json）。
 export const ZKP_WIRE_EXPECTED = Object.freeze({
-  vkey: '0x00382340c4efdab8b43e1574f19fe2c6a1062723cc15b9f8676cca50b0394801',
-  elfSha256: '0x82d67aaaf43d2d8fe89eac9c7a52195acf7f3d0df8e3742f27d6615801141c48',
+  vkey: '0x00419819c0ae3789ca399855b8d24710fde84c482110f81ca61614312da3f47f',
+  elfSha256: '0xd0db79b0a22c7d981e95a2bba9a8fc188ef130a6e443e422e84ddf36560a9c88',
 });
 
 function bytesFromHex(value, bytes, label) {

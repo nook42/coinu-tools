@@ -157,7 +157,8 @@ const MIRRORS = [
     // 2026-11-15 便 WR-PRE-PRESENCE（presence の時間回復・合図の配信・ADMINGAS の同期）: 前方で +25 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-15 WR-PRE-ADMINGAS-FIX1: 同長窓を全走査し唯一一致を再確認。本文・sha256・行位置は不変。
     // 2026-11-25 便 PLAYAT（参加予定時刻の事前設定: 集める仕事 availability_seed）: 前方で +349 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
-    startLine: 17311, endLine: 17315,
+    // 2026-11-27 便 GROUP5（組分けの規則のブロック番号での切り替え）: GM の前方で +55 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    startLine: 17366, endLine: 17370,
     sha256: 'c77ef5c98b2e2f974483c5e4b533628bf748e7566bf94da7ea963fdbe20b7986',
     mirrorFile: 'src/stages/results.js',
     mirrorSignature: 'export function autoRosterTextFromSelection(blockNum, players) {',
@@ -228,7 +229,8 @@ const MIRRORS = [
     // 2026-11-15 便 WR-PRE-PRESENCE（presence の時間回復・合図の配信・ADMINGAS の同期）: 前方で +0 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-15 WR-PRE-ADMINGAS-FIX1: 同長窓を全走査し唯一一致を再確認。本文・sha256・行位置は不変。
     // 2026-11-25 便 PLAYAT（参加予定時刻の事前設定: 集める仕事 availability_seed）: 前方で +342 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
-    startLine: 7451, endLine: 7476,
+    // 2026-11-27 便 GROUP5（組分けの規則のブロック番号での切り替え）: GM の前方で +55 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    startLine: 7506, endLine: 7531,
     sha256: 'ebde280106257101672f3c27f9996225f96a142f9022d0fa2efaa5b5d630cb61',
     mirrorFile: 'src/stages/results.js',
     mirrorSignature: 'export function reconstructedRosterIndexSha256(groups) {',
@@ -246,7 +248,8 @@ const MIRRORS = [
     // 2026-11-15 便 WR-PRE-PRESENCE（presence の時間回復・合図の配信・ADMINGAS の同期）: 前方で +0 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-15 WR-PRE-ADMINGAS-FIX1: 同長窓を全走査し唯一一致を再確認。本文・sha256・行位置は不変。
     // 2026-11-25 便 PLAYAT（参加予定時刻の事前設定: 集める仕事 availability_seed）: 前方で +342 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
-    startLine: 7511, endLine: 7514,
+    // 2026-11-27 便 GROUP5（組分けの規則のブロック番号での切り替え）: GM の前方で +55 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    startLine: 7566, endLine: 7569,
     sha256: '9e4206afcf1aa3579903b523eb55dde7ef7c5c4be9641a9f8a2224dbe3329c84',
     mirrorFile: 'src/stages/results.js',
     mirrorSignature: 'export function reconstructCanonicalRosterPayloads(blockNum, groups) {',
@@ -264,7 +267,8 @@ const MIRRORS = [
     // 2026-11-15 便 WR-PRE-PRESENCE（presence の時間回復・合図の配信・ADMINGAS の同期）: 前方で +0 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-15 WR-PRE-ADMINGAS-FIX1: 同長窓を全走査し唯一一致を再確認。本文・sha256・行位置は不変。
     // 2026-11-25 便 PLAYAT（参加予定時刻の事前設定: 集める仕事 availability_seed）: 前方で +342 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
-    startLine: 7547, endLine: 7548,
+    // 2026-11-27 便 GROUP5（組分けの規則のブロック番号での切り替え）: GM の前方で +55 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    startLine: 7602, endLine: 7603,
     sha256: '6a41a1467ea787aa4dc9942ee15a46be57f83fa5e76eba6f09abca3c37a61f56',
     mirrorFile: 'src/stages/results.js',
     mirrorSignature: 'export function reconstructCanonicalRosterPayloads(blockNum, groups) {',
@@ -423,8 +427,9 @@ const MIRRORS = [
     // 2026-11-15 便 WR-PRE-PRESENCE（presence の時間回復・合図の配信・ADMINGAS の同期）: 前方で +0 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-15 WR-PRE-ADMINGAS-FIX1: 同長窓を全走査し唯一一致を再確認。本文・sha256・行位置は不変。
     // 2026-11-25 便 PLAYAT（参加予定時刻の事前設定: 集める仕事 availability_seed）: 前方で +349 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
-    startLine: 11929,
-    endLine: 12087,
+    // 2026-11-27 便 GROUP5（組分けの規則のブロック番号での切り替え）: GM の前方で +55 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    startLine: 11984,
+    endLine: 12142,
     sha256: '320b6e967119dca5931207551995bdd3543d5a639feaec439f627fa3a269553e',
     // 🔴 F-7(b)-3（2026-08-08・ラウンド20 判断不要-7）: **逆方向**（ミラー側）も固定する。
     //   旧実装は正典側の行範囲しか見ていなかったので、ミラーの中身を
@@ -550,7 +555,8 @@ const MIRRORS = [
     // 2026-11-15 便 WR-PRE-PRESENCE（presence の時間回復・合図の配信・ADMINGAS の同期）: 前方で +25 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-15 WR-PRE-ADMINGAS-FIX1: 同長窓を全走査し唯一一致を再確認。本文・sha256・行位置は不変。
     // 2026-11-25 便 PLAYAT（参加予定時刻の事前設定: 集める仕事 availability_seed）: 前方で +349 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
-    startLine: 17352, endLine: 17477,
+    // 2026-11-27 便 GROUP5（組分けの規則のブロック番号での切り替え）: GM の前方で +55 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    startLine: 17407, endLine: 17532,
     sha256: '1df9664d0e69182291d074fae90dff646eebe257ce47a6d3b07a72e4ba22060b',
     // 🔴 R26-C5（2026-08-13・ラウンド26）: **逆方向（ミラー側）が未固定だった。**
     //   `MIRRORS[0]`（mirrorRewardSplit）は F-7(b)-3 で両側を固定したのに、この行だけ
@@ -637,7 +643,8 @@ const MIRRORS = [
     // 2026-11-15 便 WR-PRE-PRESENCE（presence の時間回復・合図の配信・ADMINGAS の同期）: 前方で +25 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-15 WR-PRE-ADMINGAS-FIX1: 同長窓を全走査し唯一一致を再確認。本文・sha256・行位置は不変。
     // 2026-11-25 便 PLAYAT（参加予定時刻の事前設定: 集める仕事 availability_seed）: 前方で +349 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
-    startLine: 18675, endLine: 18681,
+    // 2026-11-27 便 GROUP5（組分けの規則のブロック番号での切り替え）: GM の前方で +60 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    startLine: 18735, endLine: 18741,
     sha256: '8c0caf301712ae3b40201922a1810e04190e1199fb2f573ff4721199786022d6',
     mirrorFile: 'src/stages/grouping.js',
     mirrorSignature: 'function toPublishedShape(groups) {',
@@ -709,7 +716,8 @@ const MIRRORS = [
     // 2026-11-15 便 WR-PRE-PRESENCE（presence の時間回復・合図の配信・ADMINGAS の同期）: 前方で +25 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-15 WR-PRE-ADMINGAS-FIX1: 同長窓を全走査し唯一一致を再確認。本文・sha256・行位置は不変。
     // 2026-11-25 便 PLAYAT（参加予定時刻の事前設定: 集める仕事 availability_seed）: 前方で +349 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
-    startLine: 18687, endLine: 18697,
+    // 2026-11-27 便 GROUP5（組分けの規則のブロック番号での切り替え）: GM の前方で +60 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    startLine: 18747, endLine: 18757,
     sha256: '46451a5b65b4a77861508ec844322cf4e47a0edd66776dc16b604841cf7a38ae',
     mirrorFile: 'src/stages/grouping.js',
     mirrorSignature: 'function countGroupsByLang(groups) {',
@@ -781,7 +789,8 @@ const MIRRORS = [
     // 2026-11-15 便 WR-PRE-PRESENCE（presence の時間回復・合図の配信・ADMINGAS の同期）: 前方で +25 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
     // 2026-11-15 WR-PRE-ADMINGAS-FIX1: 同長窓を全走査し唯一一致を再確認。本文・sha256・行位置は不変。
     // 2026-11-25 便 PLAYAT（参加予定時刻の事前設定: 集める仕事 availability_seed）: 前方で +349 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
-    startLine: 18701, endLine: 18707,
+    // 2026-11-27 便 GROUP5（組分けの規則のブロック番号での切り替え）: GM の前方で +60 行。旧 sha256 の同じ行数の窓を全走査し唯一一致の位置へ付け直した（中身は不変）。
+    startLine: 18761, endLine: 18767,
     sha256: 'bb24b57c75500851c6d8751c2bb8b649a6f256e1cc1a3d92913c1f78aa39a8be',
     mirrorFile: 'src/stages/grouping.js',
     mirrorSignature: 'function getGroupSizeDistribution(groups) {',

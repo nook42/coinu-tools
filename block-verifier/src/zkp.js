@@ -1351,6 +1351,64 @@ export async function inspectWireGuestVkeys(unpacked, epochVkey, sourceDirectory
     ? { ...item, reason: unavailable[item.child] } : item);
 }
 
+/// 選んだ世代と突き合わせる固定の vkey（便 GROUP5・2026-11-27）。
+/// 世代ごとの表（cfg.zkVkeyByEpoch）にその世代の行があれば、それを使う。無ければ最新の1本（cfg.zkVkey）。
+/// 表の行が vkey の形（0x＋64桁の16進）でないときは、黙って別の値に落とさず例外にする。
+export function pinnedVkeyForEpoch(cfg, epochIndex) {
+  const table = cfg?.zkVkeyByEpoch;
+  if (table && typeof table === 'object' && !Array.isArray(table)
+      && Number.isSafeInteger(epochIndex) && epochIndex >= 0
+      && Object.hasOwn(table, String(epochIndex))) {
+    const vkey = table[String(epochIndex)];
+    if (typeof vkey !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(vkey)) {
+      throw new Error(`zkVkeyByEpoch[${epochIndex}] is not a 32-byte hex vkey`);
+    }
+    return { vkey, byEpoch: true };
+  }
+  return { vkey: cfg?.zkVkey || null, byEpoch: false };
+}
+
+/// 選んだ世代のゲストが新しい組分けの規則に切り替えるブロック番号（2026-12-08 便 GROUP5 の安全性の再確認）。
+/// 表（cfg.zkGroupingRuleV2FromBlockByEpoch）にその世代の行があれば { known: true, fromBlock }（null は旧い規則だけ）。
+/// 行が無ければ { known: false }。行の形が「0 以上の整数か null」でないときは、黙って落とさず例外にする。
+export function groupingRuleForEpoch(cfg, epochIndex) {
+  const table = cfg?.zkGroupingRuleV2FromBlockByEpoch;
+  if (!table || typeof table !== 'object' || Array.isArray(table)
+      || !Number.isSafeInteger(epochIndex) || epochIndex < 0
+      || !Object.hasOwn(table, String(epochIndex))) {
+    return { known: false, fromBlock: null };
+  }
+  const fromBlock = table[String(epochIndex)];
+  if (fromBlock !== null && !(Number.isSafeInteger(fromBlock) && fromBlock >= 0)) {
+    throw new Error(`zkGroupingRuleV2FromBlockByEpoch[${epochIndex}] is not a block number or null`);
+  }
+  return { known: true, fromBlock };
+}
+
+/// ブロック N を世代 epochIndex で証明したとき、その世代のゲストの組分けの規則と、このツールの規則（toolFromBlock・
+/// vendor の GM の K）が N で食い違うか。食い違えば { epochFromBlock, toolFromBlock }、食い違わない・分からなければ null。
+export function epochGroupingRuleMismatch(cfg, epochIndex, blockNum, toolFromBlock) {
+  if (!Number.isSafeInteger(blockNum) || blockNum < 0) return null;
+  const { known, fromBlock } = groupingRuleForEpoch(cfg, epochIndex);
+  if (!known) return null;
+  const epochNew = fromBlock !== null && blockNum >= fromBlock;
+  const toolNew = blockNum >= toolFromBlock;
+  return epochNew === toolNew ? null : { epochFromBlock: fromBlock, toolFromBlock };
+}
+
+/// 選んだ世代の vkey（チェーンから読んだ値）が、本ツールがその世代に固定している値（pinnedVkeyForEpoch・表の行、無ければ zkVkey）と
+/// 違うか（2026-12-11 便 GROUP5 の F4・ユーザーの決め「足す」）。違えば { pinnedVkey, byEpoch }。同じとき、チェーンの値・表の行・
+/// zkVkey が vkey の形（0x＋64桁の16進）で読めないとき、世代の番号が0以上の安全な整数でないときは null（読めないことを「違う」と取り違えない・今の動きのまま）。
+export function epochVkeyDiffers(cfg, epochIndex, chainVkey) {
+  if (!Number.isSafeInteger(epochIndex) || epochIndex < 0) return null;
+  if (typeof chainVkey !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(chainVkey)) return null;
+  let pinned;
+  try { pinned = pinnedVkeyForEpoch(cfg, epochIndex); } catch { return null; }
+  if (typeof pinned.vkey !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(pinned.vkey)) return null;
+  return pinned.vkey.toLowerCase() === chainVkey.toLowerCase()
+    ? null : { pinnedVkey: pinned.vkey, byEpoch: pinned.byEpoch };
+}
+
 export function wireVkeyExitCode(wireResults, { pinMismatch = false, verifierMismatch = false, scanIncomplete = false } = {}) {
   if (pinMismatch || verifierMismatch || wireResults?.some((result) => result.status !== 'pass')) return 2;
   return scanIncomplete ? 1 : 0;
@@ -1572,19 +1630,22 @@ export async function runZkpMode(cfg, chain, ui, prompts,
   // --- ② ピン留め値との突き合わせ（ツール公開時点からの差し替え検知） ---
   ui.println('');
   ui.println(ui.t('zk.stage2'));
-  const pinned = cfg.zkVkey || null;
+  // 便 GROUP5: 選んだ世代の固定と比べる（世代ごとの表に行があればそれ・無ければ最新の1本）。
+  const { vkey: pinned, byEpoch: pinnedByEpoch } = isPending
+    ? { vkey: cfg.zkVkey || null, byEpoch: false }
+    : pinnedVkeyForEpoch(cfg, epoch.index);
   let pinMismatch = false;
   if (isPending) {
     ui.println(ui.t('zk.pendingPinNotApplicable'));
   } else if (!pinned) {
     ui.println(ui.t('zk.pinNone'));
   } else if (pinned.toLowerCase() === epoch.vkey.toLowerCase()) {
-    ui.println(ui.t('zk.pinOk', { vkey: epoch.vkey }));
+    ui.println(ui.t(pinnedByEpoch ? 'zk.pinOkEpoch' : 'zk.pinOk', { vkey: epoch.vkey, index: epoch.index }));
   } else {
     // 🔴 F1-4（第15ラウンド）: ここで即 return すると、③の同意確認が出ない。
     //    pin 不一致は「第三者がいちばん再現ビルドを試したい場面」なので、
     //    同意確認・処理の後に終了コードへ反映する（終了は関数末尾で行う）。
-    ui.warn(ui.t('zk.pinDiff', { onchain: epoch.vkey, pinned }));
+    ui.warn(ui.t(pinnedByEpoch ? 'zk.pinDiffEpoch' : 'zk.pinDiff', { onchain: epoch.vkey, pinned, index: epoch.index }));
     pinMismatch = true;
   }
   const verifierMismatch = String(epoch.verifier).toLowerCase() !== ZKP_EXPECTED.verifier.toLowerCase();

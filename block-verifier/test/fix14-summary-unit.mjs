@@ -49,6 +49,13 @@ const mutations = {
   q5: ["    if (!(timelineNoGame && f('stageC.timelineNoGameRoot')?.state === 'omitted_terminal')) {", '    if (true) {'],
   q6: ["      } else if (kind === 'no_root') {\n        zkPending('notReady');",
     "      } else if (kind === 'no_root') {\n        conclusions.push(t('conclusion.zkShadow', { block: ctx.blockNum }));"],
+  // 2026-12-11 便 GROUP5 の F-1: zkEpoch の WARN だけで保証しないときの理由の文。
+  f1a: ["['fail', 'skip'].includes(entry.status)", "['fail'].includes(entry.status)"],
+  f1b: ["(zkEpochWarnOnly ? 'zkEpochWarn' : 'failed')", "'failed'"],
+  f1c: ["st('check.stageC.zkEpoch') === 'warn'", 'true'],
+  // 反証 R1・R2（2026-12-11）: skip を探す範囲を公開値の行の外へ広げる形と、zkEpoch の未記録を WARN と同じに扱う形。
+  f1d: ["publicValuesMatches.test(entry.id) && ['fail', 'skip']", "/^check\\.stageC\\.zk/.test(entry.id) && ['fail', 'skip']"],
+  f1e: ["st('check.stageC.zkEpoch') === 'warn'", "st('check.stageC.zkEpoch') !== 'pass'"],
 };
 async function loadModule(path, mutate, input) {
   const url = new URL(path, import.meta.url);
@@ -336,6 +343,23 @@ for (const verifier of [ZKP_EXPECTED.verifier, getAddress(ZKP_EXPECTED.verifier)
   }
   expectZkpConsistency(output, 'FIX2 verifier');
 }
+// 反証 R1（2026-12-11・F-1）: 実 recordZkpState で世代の vkey が固定値と違う WARN を作り、本番と同じ証人の skip と合わせて ⓪ まで通す。
+{
+  const report = zkpReport();
+  const zkInfo = { kind: 'proof', currentProofRequired: true,
+    epoch: { index: 7, verifier: ZKP_EXPECTED.verifier, vkey: ZKP_EXPECTED.vkey, guestSourceHash: '0xsource' } };
+  recordZkpState({ report, cfg: { zkVkey: `0x${'11'.repeat(32)}` } }, { anomalies: [] }, zkInfo);
+  report.check('check.stageC.zkPrevRegistrationWitness', 'skip', { reason: 'observer_record_unavailable', observerReason: 'not_configured' });
+  report.check('check.stageC.futureAnchorsHash', 'pass');
+  report.check('check.stageC.evidenceSegmentBoundaries', 'pass');
+  const entry = report.get('check.stageC.zkEpoch');
+  eq([entry.status, entry.params.reason], ['warn', 'epoch_vkey_differs'], 'F-1 実経路: zkEpoch は vkey の違いの WARN');
+  // 比べる相手の旧版（425eb6020）は F4 の WARN の文を持たないので、全体の比べでなく ⓪ の1行を固定する。
+  const output = render(report, 'ja', { zkInfo }, { ...proofContext, data: { zkInfo } });
+  eq(output.lines.filter((line) => /^  ⓪ /.test(line)),
+    [`  ${jaZkp['notVerified.zkProof'].replaceAll('{reason}', t('ja')('reason.zkEpochWarn'))}`], 'F-1 実経路 vkeyの違い＋証人skip: ⓪は警告の理由');
+  eq(verificationCoverage(report).find((row) => row.area === 'proofPublicValues').verified, true, 'F-1 実経路: 公開値の行は verified のまま');
+}
 // observer 指定で証人が PASS になった形。履歴の分類を保ち、verifier が PASS のときだけ保証する。
 for (const status of ['pass', 'fail', 'warn', 'skip', 'unrun']) {
   const report = zkpReport((id) => status === 'unrun' && id === 'check.stageC.zkVerifierIdentity');
@@ -441,7 +465,8 @@ for (const [area, id] of [['proofPublicValues', 'check.stageC.zkPublicValues'], 
 }
 for (const status of ['warn', 'skip']) zkCases.push({
   name: `Z7公開値verifiedでも保証なし/${status}`, kind: 'proof', changes: [['check.stageC.zkEpoch', status]],
-  key: 'notVerified.zkProof', reason: 'failed', publicValuesVerified: true,
+  // F-1（2026-12-11）: zkEpoch の WARN だけなら「不合格」でなく警告の理由。skip は今までどおり reason.failed。
+  key: 'notVerified.zkProof', reason: status === 'warn' ? 'zkEpochWarn' : 'failed', publicValuesVerified: true,
 });
 zkCases.push(
   { name: 'Z7公開値の理由を履歴FAILより優先', kind: 'proof', changes: [['check.stageC.zkPublicValues', 'archive'], ['check.stageC.futureAnchorsHash', 'fail']], key: 'notVerified.zkProof', reason: 'archiveUnavailable' },
@@ -449,6 +474,17 @@ zkCases.push(
   { name: 'Z7公開値stoppedを履歴archiveより優先', kind: 'proof', changes: [['check.stageC.zkPublicValues', 'skip'], ['check.stageC.futureAnchorsHash', 'archive']], key: 'notVerified.zkProof', reason: 'stopped' },
   { name: 'Z7証人FAILは履歴verifiedでない', kind: 'proof', changes: [['check.stageC.zkPrevRegistrationWitness', 'fail']], key: 'notVerified.zkProofHistory', reason: 'failed' },
   { name: 'Z7証人archiveは履歴verifiedでない', kind: 'proof', changes: [['check.stageC.zkPrevRegistrationWitness', 'archive']], key: 'notVerified.zkProofHistory', reason: 'archiveUnavailable' },
+  // F-1（2026-12-11・便 GROUP5）: 警告の理由は「zkEpoch が WARN で、公開値の行に fail と skip が無い」ときだけ。
+  { name: 'F-1 zkEpoch WARNと別の行のskipは不合格のまま', kind: 'proof', changes: [['check.stageC.zkEpoch', 'warn'], ['check.stageC.zkCurrentRequirement', 'skip']], key: 'notVerified.zkProof', reason: 'failed', publicValuesVerified: true },
+  { name: 'F-1 zkEpoch WARNと別の行のWARNは警告の理由', kind: 'proof', changes: [['check.stageC.zkEpoch', 'warn'], ['check.stageC.zkCurrentRequirement', 'warn']], key: 'notVerified.zkProof', reason: 'zkEpochWarn', publicValuesVerified: true },
+  { name: 'F-1 zkEpoch以外のWARNだけは不合格のまま', kind: 'proof', changes: [['check.stageC.zkCurrentRequirement', 'warn']], key: 'notVerified.zkProof', reason: 'failed', publicValuesVerified: true },
+  { name: 'F-1 zkEpoch WARNと別の行のFAILは公開値の失敗', kind: 'proof', changes: [['check.stageC.zkEpoch', 'warn'], ['check.stageC.zkCurrentRequirement', 'fail']], key: 'notVerified.zkProof', reason: 'failed' },
+  { name: 'F-1 zkEpoch WARNと公開値のarchiveはarchive', kind: 'proof', changes: [['check.stageC.zkEpoch', 'warn'], ['check.stageC.zkPublicValues', 'archive']], key: 'notVerified.zkProof', reason: 'archiveUnavailable' },
+  { name: 'F-1 zkEpoch WARNを履歴archiveより優先', kind: 'proof', changes: [['check.stageC.zkEpoch', 'warn'], ['check.stageC.futureAnchorsHash', 'archive']], key: 'notVerified.zkProof', reason: 'zkEpochWarn' },
+  // 反証 R1: 本番の記録は observer-manifest が無いので証人が skip になる。公開値の行の外の skip では不合格に戻さない。
+  { name: 'F-1 zkEpoch WARNと証人の通常のskipは警告の理由', kind: 'proof', changes: [['check.stageC.zkEpoch', 'warn'], ['check.stageC.zkPrevRegistrationWitness', 'skip']], key: 'notVerified.zkProof', reason: 'zkEpochWarn', publicValuesVerified: true },
+  // 反証 R2: zkEpoch が記録されていないときは、別の行の WARN だけでは警告の理由にしない。
+  { name: 'F-1 zkEpoch未記録と別の行のWARNは不合格のまま', kind: 'proof', changes: [['check.stageC.zkEpoch', 'unrun'], ['check.stageC.zkCurrentRequirement', 'warn']], key: 'notVerified.zkProof', reason: 'failed', publicValuesVerified: true },
 );
 for (const scenario of zkCases) {
   const changes = scenario.changes ?? [];
@@ -474,6 +510,13 @@ for (const lang of SUPPORTED_LANGS) for (const key of Object.keys(jaZkp)) {
   else ok(text.includes(key.startsWith('conclusion.') ? '17' : key === 'notVerified.zkVerifier' ? 'SP1' : 'REASON_SENTINEL'), `${lang}/${key}: 値が脱落しない`);
   if (lang === 'ja') eq(text, jaZkp[key].replaceAll('{block}', '17').replaceAll('{reason}', 'REASON_SENTINEL'), `${key}: 日本語の全文`);
 }
+// F-1（2026-12-11・ユーザーの決め「案 A（理由つき）」）: 3言語の文を言い回しまで固定する。
+const zkEpochWarnText = {
+  en: "the check of the proof's epoch is WARN (not FAILED). This tool cannot vouch for the proving program of this epoch, so no guarantee is given — see the problems listed above",
+  ja: '証明の世代の検査が警告でした（不合格ではありません）。本ツールはこの世代の証明プログラムを保証できないため、保証の結論は出しません — 上記の問題一覧を確認してください',
+  zh: '证明世代的检查为警告（并非失败）。本工具无法为该世代的证明程序作保证，因此不给出保证结论——请查看上方列出的问题',
+};
+for (const lang of SUPPORTED_LANGS) eq(t(lang)('reason.zkEpochWarn'), zkEpochWarnText[lang], `${lang}: F-1 の警告の理由の全文`);
 if (!mutation) for (const name of Object.keys(mutations)) {
   for (const block of name === 'q2b' ? [0, 1] : [null]) {
     const args = [import.meta.filename, '--mutation=' + name, ...(block == null ? [] : ['--witness-block=' + block])];

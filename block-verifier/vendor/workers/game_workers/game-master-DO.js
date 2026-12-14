@@ -114,6 +114,61 @@ function resolveEthChainId(env) {
 // 2100 固定（2026-08-25 ユーザー確定）。block-verifier/src/config.js:55 の pin と一致させる。
 const GAME_MAX_PLAYERS = 2100;
 const GROUP_SIZE = 4;
+
+// ============================================================
+// 組分けの規則の切り替え（便 GROUP5・2026-11-27）
+// ============================================================
+// ブロック番号が K（GROUPING_RULE_V2_FROM_BLOCK）以上のブロックは「基本5人」、K 未満は旧い式（基本4人）で組む。
+//
+//   | | K 未満（旧い式） | K 以上（新しい式） |
+//   |---|---|---|
+//   | 組の数 G（1つの塊 P 人） | max(floor(P/4), ceil(P/5)) | ceil(P/5) |
+//   | 混ぜ方: 非主要が全体の1割以下 | 主要から 3 × 非主要 | 主要から 4 × 非主要 |
+//   | 混ぜ方: 1割を超える | 主要から 非主要 と同じ数 | 主要から floor((3 × 非主要 + 1) / 2)（1.5倍の切り上げ） |
+//
+// 🔴 K は固定の定数で、JS で K を定義するのはこの1行だけ（Rust は crates/stage4-core/src/lib.rs の同名の定数。
+//    2つの値は crates/stage4-core/test/grouping-policy-parity.test.mjs が突き合わせる）。
+//    環境変数・manifest・設定・引数の既定値で変えられる形にしない。運営が実行時に規則を選べると、
+//    同じシードから2通りの組を作って都合のよい方を選べる。
+// 🔴 定数 GROUP_SIZE を 5 にする直し方はしない。旧い式が max(floor(P/5), ceil(P/6)) になって6人組ができ、
+//    Rust（式に 5 が直書き）とも食い違う。新しい式は ceil(P/5) を字面で書く。
+// 🔴 block-verifier・復元クライアントはこのファイルの写し（vendor）で過去のブロックも再計算する。
+//    Stage 4 のゲストは同じ規則の Rust 版に証明の公開値のブロック番号を渡す。値を変えたら vkey の焼き直しが要る。
+export const GROUPING_RULE_V2_FROM_BLOCK = 6;
+
+function assertGroupingBlockNum(blockNum) {
+  if (!Number.isSafeInteger(blockNum) || blockNum < 0) {
+    throw new Error(
+      `formGroups: blockNum must be a non-negative safe integer (got ${typeof blockNum === 'bigint' ? `${blockNum}n` : JSON.stringify(blockNum)}) — `
+      + '組分けの規則はブロック番号で決まる（既定値は無い）',
+    );
+  }
+}
+
+// 1つの塊（同言語で残った主要言語・ミックスプール）P 人を何組に分けるか。
+export function groupCountForBlock(P, blockNum) {
+  assertGroupingBlockNum(blockNum);
+  if (blockNum >= GROUPING_RULE_V2_FROM_BLOCK) {
+    // 基本5人・端数は4人組へ。
+    return Math.ceil(P / 5);
+  }
+  // 基本4人・端数は5人組へ（最大5人を保証）。
+  return Math.max(Math.floor(P / GROUP_SIZE), Math.ceil(P / (GROUP_SIZE + 1)));
+}
+
+// 主要言語からミックスプールへ出す人数（上限は主要の全員）。整数の式だけを使う。
+//   fewMinors（非主要が当選者全体の1割以下）: 旧 3倍（4人組の 3:1）／新 4倍（5人組の 4:1）
+//   それ以外: 旧 1倍（2:2）／新 1.5倍の切り上げ（3:2。主要が非主要の1.5倍以上いれば、非主要が多数派の組を作らない）
+export function mixContributionTotal(minTotal, majTotal, total, blockNum) {
+  assertGroupingBlockNum(blockNum);
+  const fewMinors = minTotal > 0 && minTotal * 10 <= total;
+  const wanted = blockNum >= GROUPING_RULE_V2_FROM_BLOCK
+    ? (fewMinors ? 4 * minTotal : Math.floor((3 * minTotal + 1) / 2))
+    : (fewMinors ? 3 * minTotal : minTotal);
+  return Math.min(wanted, majTotal);
+}
+// --- 組分けの規則の切り替え（便 GROUP5）ここまで ---
+
 // Q7: 1人10件 × 当選上限2,100人。重複IDを読む規則へ変えても、distinct read はここで止める。
 const MAX_CHAIN_DEPOSIT_READS = GAME_MAX_PLAYERS * MAX_DEPOSIT_IDS;
 // 主要言語（同言語グループ化を優先する言語）はブロックごとに動的決定する（computeMajorLangs参照）。
@@ -7007,7 +7062,7 @@ export class GameMasterDO {
         return { success: false, blockNum, error: progressData.error };
       }
       const groupSeed = deriveGroupSeed(selectionData.randao, selectionData.applicantHash);
-      const groups = await this.formGroups(selectionData.players, groupSeed, majorLangs);
+      const groups = await this.formGroups(selectionData.players, groupSeed, majorLangs, blockNum);
 
       // 公開物（game_groups.json / summary.json の本文）は**書く前に**組み立てる。
       // 完全性検査が「これから書く現物」を照合するため（後段の put はこの2つをそのまま使う）。
@@ -7033,7 +7088,7 @@ export class GameMasterDO {
           usedMajorLangs: majorLangs,
           groups, groupSummary, blockSummary: blockSummaryForR2,
           // 独立再実行（this に依存する内部ヘルパーを使うのでメソッドとして渡す）
-          formGroups: (p, s, m) => this.formGroups(p, s, m),
+          formGroups: (p, s, m, n) => this.formGroups(p, s, m, n),
           // majorLangs の再導出。computeMajorLangs が読む前ブロック成果物だけを
           // 「アンカー検証つきの読み手」に差し替えるため、this を prototype にした
           // 使い捨てオブジェクトへ getR2Object を被せる（this 自体は書き換えない）。
@@ -18173,12 +18228,15 @@ export class GameMasterDO {
   //
   // 結託防止のため、非主要(マイナー)言語のプレイヤーはできる限り主要言語と混ぜる。
   //  Step 1: 主要言語バケット / マイナープールに分類。
-  //  Step 2: 非主要が当選者の10%以下なら3:1、それ以外は2:2を目標に主要言語から
-  //          ミックスプールへ比例拠出する。
+  //  Step 2: 主要言語からミックスプールへ比例拠出する。拠出の数は mixContributionTotal
+  //          （K 未満: 非主要が当選者の10%以下なら3:1、それ以外は2:2 ／ K 以上: 4:1、3:2）。
   //  Step 3: 残った主要言語は同言語グループ。ミックスでは非主要を組間へ分散し、
-  //          主要を同言語で連続配置する。各グループは3〜5人。
+  //          主要を同言語で連続配置する。各グループは3〜5人。組の数は groupCountForBlock。
   // ランダム選択はrandomSeed(SHA-256ベース)で決定論的に行う。
-  async formGroups(players, randomSeed, majorLangs = []) {
+  // 🔴 blockNum（ブロック番号）は必須。組分けの規則を決める唯一の入力で、既定値は置かない
+  //    （便 GROUP5。渡し忘れが黙って旧い式・新しい式のどちらかに落ちない）。
+  async formGroups(players, randomSeed, majorLangs, blockNum) {
+    assertGroupingBlockNum(blockNum);
     // ⑦（2026-08-07）: 純関数としての前提を入口で assert する。
     // ⑤（2026-08-07）: 入力順に依存しないよう、検証済みの一意キーで正準順序へ並べ替える。
     const ordered = this.validateAndOrderPlayers(players, randomSeed);
@@ -18213,9 +18271,8 @@ export class GameMasterDO {
     const majTotal = Object.values(majorBuckets).reduce((s, b) => s + b.length, 0);
     const minTotal = minorPool.length;
 
-    // === Step 2: 10%以下は3:1、それ以外は2:2を目標に比例拠出 ===
-    const threeToOne = minTotal > 0 && minTotal * 10 <= ordered.length;
-    const contributeTotal = Math.min(threeToOne ? 3 * minTotal : minTotal, majTotal);
+    // === Step 2: 比例拠出（拠出の数はブロック番号の規則で決まる） ===
+    const contributeTotal = mixContributionTotal(minTotal, majTotal, ordered.length, blockNum);
     const contributions = this.proportionalContribute(majorBuckets, contributeTotal);
 
     const mixedPool = [...minorPool];
@@ -18242,16 +18299,16 @@ export class GameMasterDO {
       if (rem.length === 0) continue;
       if (rem.length < 3) { mixedPool.push(...rem); continue; }
       const ordered = await this.seededShuffle(rem, randomSeed, `majgrp:${lang}`);
-      this.dealIntoGroups(ordered, groups, idRef);
+      this.dealIntoGroups(ordered, groups, idRef, blockNum);
     }
 
     // 3b. ミックスプール → 非主要は分散、主要は同言語で連続配置
     if (mixedPool.length >= 3) {
       const ordered = await this.languageRoundRobinOrder(mixedPool, randomSeed, majorSet);
-      dealMixedGroups(ordered, majorSet, groups, idRef);
+      dealMixedGroups(ordered, majorSet, groups, idRef, blockNum);
     } else if (mixedPool.length > 0) {
       // 端数(1〜2名)を既存グループへ混ぜる（6人以上になるなら再分割し3〜5人を維持）
-      this.absorbStragglers(mixedPool, groups, idRef);
+      this.absorbStragglers(mixedPool, groups, idRef, blockNum);
     }
 
     // groupId を 0..N-1 に振り直し、lang / mixed をメンバーから確定
@@ -18339,11 +18396,13 @@ export class GameMasterDO {
   }
 
   // 並べ替え済みリストを 3〜5人のグループへ分配（i % G のラウンドロビン）。
-  //   G = max(floor(P/4), ceil(P/5)) … 端数を5人組に吸収しつつ最大5人を保証
-  dealIntoGroups(ordered, groups, idRef) {
+  //   G = groupCountForBlock(P, blockNum)
+  //     K 未満: max(floor(P/4), ceil(P/5)) … 端数を5人組に吸収しつつ最大5人を保証
+  //     K 以上: ceil(P/5) … 基本5人・端数は4人組
+  dealIntoGroups(ordered, groups, idRef, blockNum) {
     const P = ordered.length;
     if (P === 0) return;
-    const G = Math.max(Math.floor(P / GROUP_SIZE), Math.ceil(P / (GROUP_SIZE + 1)));
+    const G = groupCountForBlock(P, blockNum);
     const bins = Array.from({ length: G }, () => []);
     for (let i = 0; i < P; i++) bins[i % G].push(ordered[i]);
     for (const members of bins) groups.push({ groupId: idRef.v++, mixed: false, lang: null, members });
@@ -18352,7 +18411,8 @@ export class GameMasterDO {
   // 端数(1〜2名)を最小人数の既存グループへ混ぜる。6人以上になる場合はそのグループを
   // 取り除いて再分割し、全グループ3〜5人を保証する。
   // （formGroupsは3名以上で呼ばれるため、ここで groups が空になることはない＝安全弁）
-  absorbStragglers(stragglers, groups, idRef) {
+  // 閾値（5人を超えたら配り直す）はどのブロック番号でも同じ。配り直しの組の数だけが規則で変わる。
+  absorbStragglers(stragglers, groups, idRef, blockNum) {
     if (groups.length === 0) {
       groups.push({ groupId: idRef.v++, mixed: false, lang: null, members: [...stragglers] });
       return;
@@ -18364,7 +18424,7 @@ export class GameMasterDO {
       const idx = groups.indexOf(target);
       const members = target.members;
       groups.splice(idx, 1);
-      this.dealIntoGroups(members, groups, idRef);
+      this.dealIntoGroups(members, groups, idRef, blockNum);
     }
   }
 
@@ -21420,11 +21480,11 @@ export class GameMasterDO {
 }
 
 // formGroups Step 3b。非主要の i % G は維持し、主要だけを言語塊の順で連続配置する。
-function dealMixedGroups(ordered, majorSet, groups, idRef) {
+function dealMixedGroups(ordered, majorSet, groups, idRef, blockNum) {
   const majors = ordered.filter(p => majorSet.has(normalizeLang(p.data?.lang)));
   const minors = ordered.filter(p => !majorSet.has(normalizeLang(p.data?.lang)));
   const P = ordered.length;
-  const G = Math.max(Math.floor(P / GROUP_SIZE), Math.ceil(P / (GROUP_SIZE + 1)));
+  const G = groupCountForBlock(P, blockNum);
   const bins = Array.from({ length: G }, () => ({ majors: [], minors: [] }));
   for (let i = 0; i < minors.length; i++) bins[i % G].minors.push(minors[i]);
   let cursor = 0;
